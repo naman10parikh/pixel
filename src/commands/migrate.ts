@@ -57,7 +57,9 @@ export async function runMigrate(dir: string, opts: { from?: string }): Promise<
   const verifyExit = await runVerify(target);
   gates.push({ gate: "verify-gap", pass: verifyExit === 0, detail: verifyExit === 0 ? "grep-set clean post-codemod" : "residual stale patterns — fix the gap" });
 
-  const exit = verifyExit === 0 ? 0 : 1;
+  // A failed Next codemod is a failed migration, even when the unmigrated tree still verifies. A skip is not.
+  // @tailwindcss/upgrade exits 1 on a dirty git tree, which the Next codemod has just made, so verify judges that step.
+  const exit = verifyExit !== 0 || (nextCodemod.found && !nextCodemod.ok) ? 1 : 0;
   logRun({ cmd: "migrate", model: null, duration_ms: elapsed(), tool_calls: toolCalls, gate_results: gates, exit, dir: target, from: opts.from ?? null });
   return exit;
 }

@@ -12,7 +12,9 @@ import { join } from "node:path";
 import { run } from "./exec.js";
 /** Resolve the `src/` (or app root) impeccable should scan inside `dir`. */
 function impeccableTarget(dir) {
-    for (const c of [join(dir, "app", "src"), join(dir, "src"), dir]) {
+    // A root app/ beside src/ holds the real pages, so scan the whole dir rather than src/ alone.
+    const src = existsSync(join(dir, "app")) ? [] : [join(dir, "src")];
+    for (const c of [join(dir, "app", "src"), ...src, dir]) {
         if (existsSync(c))
             return c;
     }

@@ -56,7 +56,7 @@ function sourceRoot(dir) {
     return dir;
 }
 /** Collect uploadable source files under `root`, skipping heavy/derived dirs. Returns {path,data}. */
-function collectSource(root, max = MAX_UPLOAD_FILES) {
+export function collectSource(root, max = MAX_UPLOAD_FILES) {
     const SKIP = new Set(["node_modules", ".git", ".next", "dist", ".turbo", "coverage"]);
     const files = [];
     const walk = (d) => {
@@ -64,6 +64,9 @@ function collectSource(root, max = MAX_UPLOAD_FILES) {
             return;
         for (const name of readdirSync(d)) {
             if (SKIP.has(name))
+                continue;
+            // Secrets stay on the host: the sandbox runs untrusted code that could read them.
+            if (/^\.env(rc)?(\.|$)|\.(pem|key)$/i.test(name))
                 continue;
             const p = join(d, name);
             const s = statSync(p);

@@ -23,10 +23,10 @@ import { WARM_BLACK, ACCENT_OKLCH } from "./tokens.js";
  */
 export function extractIcpName(brief: string): string {
   // "... for Marcus, ..." / "... for Dr. Lena who ..." → the capitalized token(s) after "for ".
-  const m = /\bfor\s+((?:Dr\.?\s+)?[A-Z][a-z]+)/.exec(brief);
+  const m = /\bfor\s+((?:Dr\.?\s+)?\p{Lu}\p{Ll}[\p{L}\p{M}]*)/u.exec(brief);
   if (m) return m[1].trim();
   // else the first capitalized word that isn't the leading article.
-  const cap = /\b([A-Z][a-z]{2,})\b/.exec(brief);
+  const cap = /(?<![\p{L}\p{M}\p{N}_])(?!The\b)(\p{Lu}(?:\p{Ll}\p{M}*){2,})(?![\p{L}\p{M}\p{N}_])/u.exec(brief);
   return cap ? cap[1] : "the user";
 }
 

@@ -62,7 +62,7 @@ const PATTERNS = [
     {
         // §0 #5 — stale image API: a `domains:` config key under images, or a next/legacy/image import.
         id: "stale-image-api",
-        regex: /(?:from|require\(|import\()\s*['"`]next\/legacy\/image['"`]|^\s*domains\s*:/,
+        regex: /(?:from|require\(|import\()\s*['"`]next\/legacy\/image['"`]|^\s*domains\s*:|^(?!\s*(?:\/\/|\/?\*)).*\bimages\s*:\s*\{[^}]*\bdomains['"]?\s*:/,
         message: "PITFALL §1.7: images.domains is deprecated and next/legacy/image is gone — use remotePatterns / next/image.",
     },
     {
