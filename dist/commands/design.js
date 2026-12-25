@@ -92,7 +92,8 @@ export async function runDesign(brief, opts) {
         console.log(chalk.green("pixel design: discovery brief written →"), wrote);
     }
     else {
-        process.stdout.write(md);
+        // console.log, not process.stdout.write: pixel-mcp captures console.log and keeps stdout for JSON-RPC.
+        console.log(md.trimEnd());
     }
     console.log(chalk.dim("  (this draws nothing — discovery is the gate; run `pixel scaffold` then build to the brief)"));
     logRun({

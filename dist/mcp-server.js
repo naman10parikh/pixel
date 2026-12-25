@@ -55,6 +55,13 @@ function stripAnsi(s) {
     return s.replace(/\x1b\[[0-9;]*m/g, "");
 }
 const str = (a, k) => typeof a[k] === "string" ? a[k] : "";
+/** `dir` is required: an empty one would resolve to the server's own cwd and gate the wrong tree. */
+const dirArg = (a) => {
+    const dir = str(a, "dir");
+    if (dir.trim() === "")
+        throw new Error("`dir` is required");
+    return dir;
+};
 const optStr = (a, k) => typeof a[k] === "string" ? a[k] : undefined;
 const TOOLS = [
     {
@@ -85,7 +92,7 @@ const TOOLS = [
             required: ["dir"],
         },
         run: async (a) => {
-            const r = await captureCore(() => runScaffold(str(a, "dir"), { base: optStr(a, "base") ?? "radix" }));
+            const r = await captureCore(() => runScaffold(dirArg(a), { base: optStr(a, "base") ?? "radix" }));
             return { text: r.output, isError: r.exit !== 0 };
         },
     },
@@ -134,7 +141,7 @@ const TOOLS = [
             required: ["dir"],
         },
         run: async (a) => {
-            const r = await captureCore(() => runAudit(str(a, "dir"), { sandbox: a.sandbox === true }));
+            const r = await captureCore(() => runAudit(dirArg(a), { sandbox: a.sandbox === true }));
             return { text: r.output, isError: r.exit !== 0 };
         },
     },
@@ -147,7 +154,7 @@ const TOOLS = [
             required: ["dir"],
         },
         run: async (a) => {
-            const r = await captureCore(() => runVerify(str(a, "dir")));
+            const r = await captureCore(() => runVerify(dirArg(a)));
             return { text: r.output, isError: r.exit !== 0 };
         },
     },
@@ -214,11 +221,14 @@ async function handle(req) {
             reply(req.id, {});
             return;
         default:
+            if (req.id === undefined)
+                return; // any other notification, no response
             replyError(req.id, -32601, `method not found: ${req.method}`);
     }
 }
 function main() {
     let buf = "";
+    let queue = Promise.resolve();
     process.stdin.setEncoding("utf8");
     process.stdin.on("data", (chunk) => {
         buf += chunk;
@@ -237,10 +247,15 @@ function main() {
                 process.stderr.write(`[pixel-mcp] dropped non-JSON line\n`);
                 continue;
             }
-            void handle(req);
+            // captureCore patches the one shared console, so tool calls run one at a time.
+            if (req.method === "tools/call")
+                queue = queue.then(() => handle(req));
+            else
+                void handle(req);
         }
     });
-    process.stdin.on("end", () => process.exit(0));
+    // Finish the queued calls before leaving, so their replies are not lost.
+    process.stdin.on("end", () => void queue.then(() => process.exit(0)));
     process.stderr.write("[pixel-mcp] ready (stdio) — tools/list to enumerate the 8 verbs\n");
 }
 main();

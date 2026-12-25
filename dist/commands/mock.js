@@ -9,7 +9,13 @@ export async function runMock(brief, opts) {
     // `--no-sandbox` (commander) arrives as opts.sandbox === false; default (undefined) = sandbox on.
     // The pipeline's gate runs locally when noSandbox is set (the keyless path the acceptance test
     // proves, E19); the E2B build envelope (E17) is invoked by `pixel audit --sandbox` downstream.
-    const result = await runMockPipeline(brief, { out: opts.out, noSandbox: opts.sandbox === false });
+    // Under --json stdout holds only the JSON, so the progress lines go to stderr.
+    const realLog = console.log;
+    if (opts.json)
+        console.log = console.error;
+    const result = await runMockPipeline(brief, { out: opts.out, noSandbox: opts.sandbox === false }).finally(() => {
+        console.log = realLog;
+    });
     if (opts.json) {
         process.stdout.write(JSON.stringify({ exit: result.exit, out: result.out, mockup_path: result.mockupPath, app_path: result.appPath, gate: result.gate }, null, 2) + "\n");
     }

@@ -64,13 +64,15 @@ function sourceRoot(dir: string): string {
 }
 
 /** Collect uploadable source files under `root`, skipping heavy/derived dirs. Returns {path,data}. */
-function collectSource(root: string, max = MAX_UPLOAD_FILES): { path: string; data: string }[] {
+export function collectSource(root: string, max = MAX_UPLOAD_FILES): { path: string; data: string }[] {
   const SKIP = new Set(["node_modules", ".git", ".next", "dist", ".turbo", "coverage"]);
   const files: { path: string; data: string }[] = [];
   const walk = (d: string) => {
     if (files.length >= max) return;
     for (const name of readdirSync(d)) {
       if (SKIP.has(name)) continue;
+      // Secrets stay on the host: the sandbox runs untrusted code that could read them.
+      if (/^\.env(rc)?(\.|$)|\.(pem|key)$/i.test(name)) continue;
       const p = join(d, name);
       const s = statSync(p);
       if (s.isDirectory()) walk(p);

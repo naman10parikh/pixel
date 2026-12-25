@@ -162,7 +162,7 @@ function buildBrainList() {
 /** Parse the `[N] <file> (score: n)` blocks the A5 search script prints into structured hits. */
 function parseBrainHits(stdout) {
   const hits = [];
-  const headerRe = /^\[\d+\]\s+(\S+)\s+\(score:\s*(\d+)\)/;
+  const headerRe = /^\[\d+\]\s+(.+?)\s+\(score:\s*(\d+)\)/; // .+? — "MOC - pixel.md" has spaces
   let cur = null;
   const flush = () => {
     if (cur) {
