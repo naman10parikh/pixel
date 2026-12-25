@@ -6,7 +6,7 @@
 // (or stdout if no --out target is implied). Logs the run with gate_results.
 
 import chalk from "chalk";
-import { writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { writeFileSync, mkdirSync, existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { logRun, startTimer } from "../lib/logger.js";
 import { extractIcpFacts } from "../lib/mockup.js";
@@ -96,6 +96,12 @@ export async function runDesign(
   if (opts.out) {
     if (!existsSync(opts.out)) mkdirSync(opts.out, { recursive: true });
     wrote = join(opts.out, "brief.md");
+    // People fill this file in by hand, so a second run keeps the old one under a new name.
+    if (existsSync(wrote) && readFileSync(wrote, "utf8") !== md) {
+      const kept = join(opts.out, `brief.${Date.now()}.md`);
+      renameSync(wrote, kept);
+      console.log(chalk.yellow("pixel design: the earlier brief was kept →"), kept);
+    }
     writeFileSync(wrote, md, "utf8");
     console.log(chalk.green("pixel design: discovery brief written →"), wrote);
   } else {

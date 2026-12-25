@@ -23,7 +23,8 @@ import { WARM_BLACK, ACCENT_OKLCH } from "./tokens.js";
  */
 export function extractIcpName(brief: string): string {
   // "... for Marcus, ..." / "... for Dr. Lena who ..." → the capitalized token(s) after "for ".
-  const m = /\bfor\s+((?:Dr\.?\s+)?\p{Lu}\p{Ll}[\p{L}\p{M}]*)/u.exec(brief);
+  // Titles stay with the name; Mary-Jane and O'Brien stay whole, while a possessive 's is left off.
+  const m = /\bfor\s+((?:(?:Dr|Mr|Mrs|Ms|Prof)\.?\s+)?\p{Lu}(?:['’]\p{Lu})?\p{Ll}[\p{L}\p{M}]*(?:[-'’]\p{Lu}[\p{L}\p{M}]*)*)/u.exec(brief);
   if (m) return m[1].trim();
   // else the first capitalized word that isn't the leading article.
   const cap = /(?<![\p{L}\p{M}\p{N}_])(?!The\b)(\p{Lu}(?:\p{Ll}\p{M}*){2,})(?![\p{L}\p{M}\p{N}_])/u.exec(brief);
@@ -73,7 +74,7 @@ export function extractIcpFacts(brief: string): IcpFacts {
   let dfsHero = "headline + primary CTA (consumer default)";
   if (/\b(pm|trad|hedge|fund|financ|invest|bloomberg|analyst|kpi|equit|broker|ledger)/.test(hay))
     dfsHero = "metrics / data table (investor·finance ICP)"; // strong finance signals (titles/tools)
-  else if (/\b(dev|engineer|api|code|cli|sdk|repo|commit|deploy)/.test(hay))
+  else if (/\b(dev|engineer|api|code|clis?\b|sdk|repos?\b|repositor|commit|deploy)/.test(hay)) // whole words: cli is not clinic/client, repo is not report
     dfsHero = "code / terminal block (developer ICP)"; // dev — NOT bare "terminal" (Bloomberg collision)
   else if (/\b(enterprise|b2b|admin|ops|saas|procure|complian|vendor)/.test(hay))
     dfsHero = "logo bar / trust row (enterprise ICP)";

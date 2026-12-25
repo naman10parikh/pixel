@@ -58,10 +58,13 @@ export async function runVerify(dir) {
     const appDir = buildScriptDir(target);
     if (appDir) {
         console.log(chalk.dim(`  building ${appDir} …`));
-        const built = run("pnpm", ["build"], { cwd: appDir, timeoutMs: 300_000 });
+        let built = run("pnpm", ["build"], { cwd: appDir, timeoutMs: 300_000 });
+        if (!built.found)
+            built = run("npm", ["run", "build"], { cwd: appDir, timeoutMs: 300_000 });
         toolCalls++;
         if (!built.found) {
-            gates.push({ gate: "build", pass: null, detail: "pnpm not found — skipped" });
+            gates.push({ gate: "build", pass: null, detail: "pnpm and npm not found — skipped" });
+            console.error(chalk.yellow("· build skipped"), chalk.dim("(pnpm and npm not found, so nothing was built)"));
         }
         else if (built.ok) {
             gates.push({ gate: "build", pass: true });

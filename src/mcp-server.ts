@@ -189,7 +189,9 @@ const TOOLS: ToolDef[] = [
       required: ["code"],
     },
     run: async (a) => {
-      const r = tasteCheck(str(a, "code"));
+      const code = str(a, "code");
+      if (code.trim() === "") return { text: "`code` is required", isError: true }; // nothing checked is not clean
+      const r = tasteCheck(code);
       return { text: JSON.stringify(r, null, 2), isError: r.slop_rules_hit.length > 0 };
     },
   },

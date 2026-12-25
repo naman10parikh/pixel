@@ -186,7 +186,9 @@ function parseBrainHits(stdout) {
 function brainSearch(query, limit = 6) {
   if (!query || !query.trim()) return { query: query ?? "", hits: [], note: "empty query" };
   if (!existsSync(SEARCH_SH)) return { query, hits: [], note: "memory-search.sh not found" };
-  const r = spawnSync("bash", [SEARCH_SH, query], {
+  // The script reads one line and runs grep for every word, so send one line of at most 32 words.
+  const line = query.trim().split(/\s+/).slice(0, 32).join(" ");
+  const r = spawnSync("bash", [SEARCH_SH, line], {
     encoding: "utf8",
     timeout: 30_000,
     maxBuffer: 16 * 1024 * 1024,
@@ -398,7 +400,13 @@ const server = createServer((req, res) => {
           return sendJson(res, 400, { error: "body must be JSON {prompt}" });
         }
         if (!prompt.trim()) return sendJson(res, 400, { error: "empty prompt" });
-        return sendJson(res, 200, ask(prompt));
+        // This runs after the router's try block has returned, so it needs its own.
+        try {
+          return sendJson(res, 200, ask(prompt));
+        } catch (err) {
+          console.warn("[cockpit] ask error:", err instanceof Error ? err.message : String(err));
+          return sendJson(res, 500, { error: "internal error" });
+        }
       });
       return undefined;
     }
