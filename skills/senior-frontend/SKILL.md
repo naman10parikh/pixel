@@ -122,10 +122,9 @@ Technical reference guide in `references/frontend_best_practices.md`:
 npm install
 # or
 pip install -r requirements.txt
-
-# Configure environment
-cp .env.example .env
 ```
+
+The person copies `.env.example` to `.env` and fills it in. The guard hooks keep agents away from `.env` files.
 
 ### 2. Run Quality Checks
 
