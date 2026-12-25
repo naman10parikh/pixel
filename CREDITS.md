@@ -4,6 +4,7 @@ Pixel's own skills (the seven `pixel-*` skills in [`skills/`](skills/)) are writ
 licensed MIT with the rest of Pixel. The 24 skills below were written by other people. Each keeps its original
 licence, and every one of those licences allows redistribution. Pixel copied them in unchanged, except for one
 added line under each skill's frontmatter: a `<!-- source: ... -->` comment that names where the skill came from.
+Since 25 December 2026 `web-design-guidelines` also differs: it reads its rules from a pinned commit.
 
 Most reached Pixel through [davila7/claude-code-templates](https://github.com/davila7/claude-code-templates)
 (MIT), a collection that republishes skills from many authors. The Origin column names the first repository we

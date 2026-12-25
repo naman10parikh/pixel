@@ -17,13 +17,13 @@ allowed-tools: Bash(npx impeccable:*), Bash(npx playwright:*), Bash(npx lhci:*),
 
 ## The 7-step gate (IN ORDER — each is exit-code/binary)
 
-1. **impeccable** — `npx impeccable detect --json <dir>/src` → exit 0, 0 slop violations (the anti-slop floor; keyless). See `pixel-anti-slop`.
+1. **impeccable** — `npx impeccable detect --json <dir>/src` → exit 0, 0 slop violations (the anti-slop floor; keyless). Repeat it on the running page's URL: on JSX/TSX the source scan runs pattern rules only. See `pixel-anti-slop`.
 2. **axe** — `@axe-core/playwright` injected on every route → **0 violations**.
 3. **lhci** — `npx lhci autorun` against the **CWV 2026 budgets**: **LCP < 2.0s** (tightened from 2.5s, March 2026 — most write-ups still say 2.5), **INP < 200ms** (FID is DEAD), **CLS < 0.1**. CWV pass/fail is the **75th-percentile FIELD/RUM** number — treat Lighthouse as a proxy, RUM as truth (§7.2/§11.2: 43% of sites still fail INP).
 4. **12-dim** — the design-systems V3 binary audit: **≥10/12**, NEVER "7/10" (O11). Either a dimension meets the bar or the fix is explicit.
 5. **manual a11y** — keyboard nav + screen-reader + reduced-motion (the ~60–70% axe misses, O9). WCAG **2.2 AA** is the operative legal baseline (NOT WCAG 3.0 — not a Recommendation until ~2029). Add the new 2.2 criteria: **3.3.8 Accessible Authentication** (no cognitive test to log in; allow password managers/passkeys), **2.5.8 Target Size ≥24px** (keep the 44px house rule), **2.5.7 Dragging** (single-pointer alt), **2.4.11 Focus Not Obscured**.
 6. **security** — generated UI is ~40–45% vulnerable (O7/§7.4): audit injected scripts, secrets, unused Server Actions exposing endpoints (§5.7), dependency surface.
-7. **visual** — screenshot + READ it; `page.on('console')` → **0 hydration warnings** (O14/§0 #7). "It compiles" means nothing.
+7. **visual** — screenshot the touched screens at 320, 768 and 1280px + READ each; no sideways page scroll; `page.on('console')` → **0 hydration warnings** (O14/§0 #7). "It compiles" means nothing: use every feature the change touches. Take the expected result from the brief, not the code. Any failed or untested feature = BLOCK.
 
 ## The two NAMED traps the gate exists to catch
 

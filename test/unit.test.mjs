@@ -55,6 +55,7 @@ test("house @theme uses the strict v4 prefixes (§2.1) — warm-black + non-purp
   assert.match(HOUSE_THEME_CSS, /@import\s+["']tailwindcss["']/, "must @import tailwindcss (v4)");
   assert.match(HOUSE_THEME_CSS, /--color-[a-z]/, "must use the strict --color- prefix (or the utility silently won't generate)");
   assert.match(HOUSE_THEME_CSS, /--font-[a-z]/, "must use the strict --font- prefix");
+  assert.match(HOUSE_THEME_CSS, /--font-display: "Spectral"/, "display token must match the font pixel scaffold loads");
   assert.match(HOUSE_THEME_CSS, /#141312/, "must carry the warm-black base (O-HS1), never #000");
   assert.doesNotMatch(HOUSE_THEME_CSS, /#6b21a8|#581c87|#8B5CF6|\bindigo\b|\bpurple\b/i, "must NOT carry the violet-family slop prior (O-F1)");
 });
@@ -65,4 +66,20 @@ test("taste-check flags an indigo/purple slop tell (O-F1)", { skip }, async () =
   const r = tasteCheck(`<div className="bg-indigo-500 text-white">hi</div>`);
   assert.ok(Array.isArray(r.slop_rules_hit), "taste-check returns a slop_rules_hit array");
   assert.ok(r.slop_rules_hit.length > 0, "an indigo class is a slop tell — must be flagged");
+});
+
+test("taste-check recommends the display font pixel scaffold loads (O-F6)", { skip }, async () => {
+  const { tasteCheck } = await import(join(DIST, "taste-check.js"));
+  const hit = tasteCheck(`body { font-family: Inter; }`).slop_tells.find((t) => t.rule.startsWith("O-F6"));
+  assert.ok(hit, "Inter as the font-family must be flagged");
+  assert.match(hit.message, /Spectral/, "the fix must name the font pixel ships");
+});
+
+// ── sandbox wrapper: a failed command must not be reported as a pass. ─────────────────────────────
+test("sandbox wrapper reports the exit code of the command, not of tail", { skip }, async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { wrapCommand } = await import(join(DIST, "sandbox.js"));
+  const rcOf = (cmd) => spawnSync("bash", ["-c", wrapCommand(cmd)], { encoding: "utf8" }).stdout.trim();
+  assert.equal(rcOf("exit 7"), "__RC__=7");
+  assert.equal(rcOf("exit 0"), "__RC__=0");
 });

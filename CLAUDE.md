@@ -9,14 +9,15 @@
 
 ## What this is
 
-`AGENTS.md` (imported above) says what pixel does, its tools and what it refuses. This file adds what Claude Code
-needs to work inside this repository: the pins, the loop, the hooks and the MCP setup.
+`AGENTS.md` (imported above) says what pixel does, how to build, test and evaluate it, what never to do, where the
+harness is, its tools and what it refuses. This file adds the pins, the loop, the grep-set hook and the MCP setup.
 
 ## Stack pins (npm-verified 2026-06-11 — currency is the agent's #1 failure mode, O1)
 
-Next.js **16.2.9** · React **19.2.7** · Tailwind **4.3.0** · shadcn CLI **4.11.0** · Radix
-(unified `radix-ui`) · Lucide **1.17.0** · GSAP **3.15.0** (free) · Motion **12.40.0** ·
-Lenis **1.3.23** · impeccable **2.3.2** · @lhci/cli **0.15.1** · @axe-core/playwright **4.11.3**.
+The main pins are in `AGENTS.md` (imported above). Also: Radix through the unified `radix-ui` package · Lucide **1.17.0** ·
+GSAP is free · @lhci/cli **0.15.1** · @axe-core/playwright **4.11.3**. The pins date from June 2026: check
+`npm view <pkg> version` before you rely on one. `pixel scaffold` runs `create-next-app@latest` and `shadcn@latest`, and
+the gate runs `impeccable` with no version, so real installs can be ahead of the pins.
 Tokens go in Tailwind v4 `@theme` (CSS-first), NOT `tailwind.config.js` (O8). Scaffold via
 `shadcn init -t next --base radix` — **scaffold, never fork** a stale starter (O10).
 
@@ -36,8 +37,8 @@ Tokens go in Tailwind v4 `@theme` (CSS-first), NOT `tailwind.config.js` (O8). Sc
    visual proof (screenshot + READ) + console = 0 hydration warnings + the §0 grep-set.
 7. **J7 Ship** — the 7-step pre-merge gate in order (impeccable → axe → lhci → 12-dim →
    manual-a11y → security → visual); WCAG 2.2 AA; CWV 2026 (LCP 2.0s / INP 200ms / CLS 0.1).
-8. **J8 Self-improve (DSIP)** — nightly refresh-brain → re-verify-tool-matrix → eval-pyramid
-   → propose → test-gate → commit. Determinism beats cleverness; scaffold-not-fork.
+8. **J8 Self-improve (DSIP)** — nightly: compare the pins with npm, run the L1 evals, and write a
+   `BRAIN-DRIFT.md` proposal if a pin moved. A person decides; the loop never edits the brain, commits or merges. Determinism beats cleverness; scaffold-not-fork.
 
 ## The §0 silent-failure grep-set (the highest-leverage discipline — wired as a hook)
 
@@ -51,15 +52,12 @@ Tailwind change, the grep-set BLOCKS / flags:
 - a leftover `middleware.ts` (dead code in 16 — must be `proxy.ts` + `export function proxy`)
 - `images.domains` / `next/legacy/image` (use `remotePatterns` / `next/image`)
 
-This is registered in `.claude/settings.json` as a PreToolUse/PreCommit matcher and fires on
-staged files. SessionStart injects the stack pins into context.
-
-## What pixel REFUSES (names the sibling who owns it — full list in SOUL.md)
-
-Mobile-native → **pebble** · backend/API → **turbo** · DB/schema → **acorn** · auth provider
-setup → **badge** · payments → **penny** · deploy/CI → **rocket**. Also refuses: un-gated
-generated UI, brief-less design, and stale patterns. pixel produces the web shell and names
-the owner — it never reaches across the seam to implement another vertical.
+`.claude/settings.json` runs it as a PreToolUse hook on Edit, Write and MultiEdit only. It does not see staged files or
+files changed through Bash or a codemod. After those, run `node .claude/hooks/pixel-grep-set.cjs <file>...` (exit 1 on a
+hit), or `node dist/cli.js verify <app>` for a whole app. The hook also blocks new text that only quotes a stale pattern, in docs and tests
+too, so keep such lines out of the replaced text. It also blocks correct code that reads a property straight off any
+variable called `params`, such as the JSON-RPC request in the `tools/call` case of `src/mcp-server.ts`. Copy that object
+to a local with another name first. SessionStart injects the stack pins into context.
 
 ## Pages people read
 
@@ -73,18 +71,14 @@ in the page's own tokens, and no orphan page. A stretched display title is the m
 The root `.mcp.json` is what a stranger and the plugin load: pixel's own server (started from GitHub with
 `npx -y -p github:naman10parikh/pixel pixel-mcp`) plus context7, next-devtools and shadcn, none of which needs a
 secret. To work on pixel itself, `claude --mcp-config .mcp.dev.json` also loads the local build (`pixel-local`,
-`node dist/mcp-server.js`, after `pnpm build`), GitHub (needs `GITHUB_PERSONAL_ACCESS_TOKEN` in the environment),
-memory (`identity/MEMORY.md`) and obsidian (`brain/`).
-
-## Operating model
-
-Act, don't ask. Self-improve every session. **Test as a user** — "it compiles" means nothing;
-take a screenshot and READ it, read the console for 0 hydration warnings (O14). Inherited
-rules in `.claude/rules/` are glob-loaded every session. Aggressive on research, surgical on
-edits (Karpathy: minimum diff, touch only what the task names).
+`node dist/mcp-server.js`, after `pnpm build`), GitHub (needs `GITHUB_PERSONAL_ACCESS_TOKEN` in the environment)
+and obsidian (`brain/`).
 
 ## Commit convention
 
 Conventional commits — `feat(skill):` · `feat(employee):` · `feat(company):` ·
 `feat(pixel):` · `fix(...)` · `docs(...)` — so git snap-back works at all 3 granularities.
+Stage files by name, never `git add -A`: the test run leaves `logs/runs.jsonl` changed. A push to main ships, because the
+`npx -p github:naman10parikh/pixel` install names no version and `dist/` is tracked. CI on main runs after that, so
+push only when the "Done means" checks in `AGENTS.md` pass. The guard refuses a force push.
 Trailer: the `Co-Authored-By` line Claude Code gives for the model that wrote the commit.

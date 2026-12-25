@@ -10,7 +10,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,6 +33,19 @@ test("scaffold refuses a non-empty target dir (exit non-zero)", { skip }, () => 
   rmSync(dir, { recursive: true, force: true });
   assert.notEqual(r.status, 0, "scaffold into a non-empty dir must refuse with a non-zero exit");
   assert.match(r.stderr + r.stdout, /not empty|fresh directory/i, "must explain the refusal");
+});
+
+// ── always-on: mock must never delete an app/ folder it did not make. ───────────────────────────
+test("mock refuses to delete an app/ folder it did not make", { skip }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "pixel-int-foreign-app-"));
+  const page = join(dir, "app", "page.tsx");
+  mkdirSync(join(dir, "app"));
+  writeFileSync(page, "export default function P() { return null; }\n");
+  const r = pixel(["mock", "a dashboard for Dana, a data analyst", "--out", dir], { timeoutMs: 60_000 });
+  const kept = existsSync(page);
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 2, "mock must refuse with exit 2");
+  assert.ok(kept, "the existing app/page.tsx must still be there");
 });
 
 // ── always-on: the scaffold command is registered with its --base flag. ─────────────────────────

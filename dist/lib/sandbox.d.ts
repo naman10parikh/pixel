@@ -4,6 +4,8 @@ export interface SandboxAuditResult {
     readonly coldStartMs: number;
     readonly rc: number;
 }
+/** Wrap `cmd` so the marker carries its own exit code; without pipefail `$?` is the exit code of `tail`. */
+export declare function wrapCommand(cmd: string): string;
 /**
  * Boot an E2B sandbox, upload `dir`'s source, run install+build+impeccable inside, return results.
  * Degrades to a SKIP-shaped result (rc 0, steps=null) on missing key / SDK / network — never a fake

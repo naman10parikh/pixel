@@ -28,9 +28,10 @@ everything it ships (`pixel audit` → `impeccable detect`, exit 0).
   exact tokens and the Wathan quote): honoring that default would actively fail the
   flagship's bar (not-looking-AI-made). Warm amber is the chosen accent; the warm-black
   baseline stands regardless of accent.
-- **Type — Instrument Serif (display) + Poppins (body).** Serif + sans pairing is the single
+- **Type — Spectral (display) + Poppins (body).** Serif + sans pairing is the single
   highest-impact anti-AI-generated-look move; "Inter for everything" is an explicit slop
-  rule (O-HS2 / O-F6).
+  rule (O-HS2 / O-F6). Spectral replaces Instrument Serif, which impeccable 2.3.2 flags as
+  overused (corrected 2026-12-25).
 - **Layout — bento / asymmetric.** Never symmetric card grids; never cards-nested-in-cards;
   never a rounded-square icon tile above every heading (O-HS3 / O-HS4).
 
@@ -46,7 +47,7 @@ everything it ships (`pixel audit` → `impeccable detect`, exit 0).
 >
 > Give pixel a one-line product brief and it hands back an ICP-aware mockup and a clean
 > Next.js 16 app — discovery, taste, and a 7-step ship gate, so the result doesn't look
-> AI-made. Warm-black editorial, ONE OKLCH accent, Instrument Serif + Poppins. Nothing
+> AI-made. Warm-black editorial, ONE OKLCH accent, Spectral + Poppins. Nothing
 > ships that fails `impeccable detect`.
 >
 > Open the **Mockup Gallery** to see what pixel built: each brief (a named ICP), the

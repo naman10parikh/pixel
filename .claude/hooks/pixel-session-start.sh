@@ -15,7 +15,7 @@ echo "=== pixel — frontend employee · SESSION CONTEXT ==="
 echo "$(date '+%Y-%m-%d') · read brain/ first (the 8-job loop + the taste stances)."
 echo ""
 
-echo "=== STACK PINS (npm-verified 2026-06-11 — emit THESE, not training-data defaults) ==="
+echo "=== STACK PINS (npm-verified 2026-06-11 — prefer these to training-data defaults, but check npm view first) ==="
 echo "Next 16.2.9 · React 19.2.7 · Tailwind 4.3.0 · shadcn CLI 4.11.0 · Radix (unified radix-ui)"
 echo "Lucide 1.17.0 · GSAP 3.15.0 (free) · Motion 12.40.0 · Lenis 1.3.23 · impeccable 2.3.2"
 echo "@lhci/cli 0.15.1 · @axe-core/playwright 4.11.3"

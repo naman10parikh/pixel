@@ -29,7 +29,7 @@ jobs:
           echo "secret scan clean"
 
   build-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright does not support ubuntu-26.04 yet
     steps:
       - uses: actions/checkout@v4
       - name: Detect runtime
@@ -63,7 +63,7 @@ jobs:
   # warnings (S8). This proves pixel's moat is the GATE, not the generator (O7). No continue-on-error
   # → a failure reds the whole run. Needs npm + shadcn-registry egress + a Playwright browser.
   acceptance:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright does not support ubuntu-26.04 yet
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

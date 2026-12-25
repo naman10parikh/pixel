@@ -9,7 +9,7 @@
 // pixel's MOAT is the gate, not the generator (brain O7): the acceptance test runs with V0_API_KEY
 // UNSET to FORCE the keyless `pixel scaffold` fallback (R2) — proving taste + structure even with
 // no generator key. The HARD, red-blocking core is steps 1+3 (mock emits + impeccable-clean,
-// both keyless). Steps 2 (install+build) and 4 (the Playwright smoke) run for real when the
+// both keyless), plus step 4 once it runs. Steps 2 (install+build) and 4 (the Playwright smoke) run for real when the
 // environment provides npm egress + a Playwright browser; absent those they degrade to a logged
 // SKIP — NEVER a fake PASS (O14: "it compiles" ≠ ✅; a missing tool is a SKIP, not a green).
 //
@@ -17,7 +17,7 @@
 //   1. mock → {mockup,app}+brief.md(named ICP)         [HARD — keyless]
 //   2. cd app && pnpm install && pnpm build             [best-effort — needs npm egress]
 //   3. impeccable detect --json <app source> → exit 0   [HARD — keyless, the anti-slop gate]
-//   4. Playwright smoke: boot, bg-* computed ≠ default, page.on('console')=0 hydration  [best-effort]
+//   4. Playwright smoke: boot, bg-* computed ≠ default, page.on('console')=0 hydration  [HARD once it runs; SKIP without a build or browser]
 //   5. pixel logs --last 1                              [observability tie-off]
 //
 // Exit 0 iff every HARD step passed (a best-effort SKIP never reds the run). Flags: --json,
@@ -140,7 +140,7 @@ function main() {
     }
   }
 
-  // ── STEP 4 · Playwright smoke — best-effort (needs a built app + a Playwright browser). ────────
+  // ── STEP 4 · Playwright smoke — HARD once it runs (needs a built app + a Playwright browser, else SKIP). ────────
   if (NO_SMOKE) {
     record("4.playwright-smoke", false, null, "--no-smoke — skipped by flag");
   } else {
@@ -149,9 +149,9 @@ function main() {
       record("4.playwright-smoke", false, null, "app not built (step 2 skipped) — smoke needs a built app; SKIPPED");
     } else {
       const smoke = run("node", [join(HERE, "smoke.mjs"), "--app", appDir], { timeoutMs: 180_000 });
-      // smoke.mjs exits 0 (pass), 2 (real fail), 3 (skip — no browser). Treat 3 as a SKIP.
+      // smoke.mjs exits 0 (pass), 2 (real fail), 3 (skip — no browser). Treat 3 as a SKIP; any other non-zero exit blocks.
       if (smoke.code === 3) record("4.playwright-smoke", false, null, `no Playwright browser — SKIPPED (${(smoke.stdout || "").trim().slice(-120)})`);
-      else record("4.playwright-smoke", false, smoke.code === 0, (smoke.stdout || smoke.stderr).trim().split("\n").slice(-1)[0]?.slice(0, 160) || `exit ${smoke.code}`);
+      else record("4.playwright-smoke", true, smoke.code === 0, (smoke.stdout || smoke.stderr).trim().split("\n").slice(-1)[0]?.slice(0, 160) || `exit ${smoke.code}`);
     }
   }
 

@@ -33,7 +33,7 @@ summary: "Canonical tools (default vs alts, when-to-use-which), each with its ag
 
 **Secrets (core):** Clerk → `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL` (all in `.env.example`). Tailwind/shadcn/Radix/icons/Next = **no secrets**. [ecosystem-01/02/03]
 
-## §2 — ANIMATION STACK (lowest-layer-that-works; all code-only, NO MCPs)
+## §2 — ANIMATION STACK (lowest-layer-that-works; code-only by default)
 
 | Layer | DEFAULT tool | Package / version | When to use | When NOT |
 |---|---|---|---|---|
@@ -44,7 +44,7 @@ summary: "Canonical tools (default vs alts, when-to-use-which), each with its ag
 | 5 Branded interactive | **Rive** | `@rive-app/react-canvas` **4.29.0** | mascot, interactive logo, multi-state button | generic UI motion |
 | 6 3D | **Three.js / R3F** | `three` **0.184.0 (r184)** + `@react-three/drei` | brand demands 3D; WebGPU (r171+) w/ WebGL fallback | anything cheaper works |
 
-- **AGENT SURFACE for the whole stack:** **code-only** — there is NO Tailwind/GSAP/Motion/Lenis/Rive/Three first-party MCP. The agent edits code and **verifies visually** (Playwright CLI screenshot). Ingest the *community* `motion` Claude skill (secondsky/jezweb claude-skills) into `skills/`. → [[GAPS-AND-DISPUTES]] §8.
+- **AGENT SURFACE for the whole stack:** **code-only**. The agent edits code and **verifies visually** (Playwright CLI screenshot). No first-party MCP was found for Tailwind, GSAP, Lenis, Rive or Three (2026-06-11). Corrected 2026-12-25: Motion has a free docs MCP (`https://mcp.motion.dev`) and a docs index (`motion.dev/llms.txt`). `npx motion-ai` installs its free `/motion` skill and also sets up its MCP servers. GSAP has official skills (`greensock/gsap-skills`, MIT). Use these to look up an API; `pixel-animate` still decides layer, bundle and timing. The community `motion` skill is no longer needed. → [[GAPS-AND-DISPUTES]] §8.
 - **#1 stale-import trap:** `lenis`/`lenis/react`, NEVER `@studio-freight/*` (retired April 2026). **#1 integration gotcha:** `new Lenis({ autoRaf: false })` + drive from `gsap.ticker` (one rAF loop). → [[KNOWN-PITFALLS]] §4.
 - **Secrets:** none (all client-side libs). [ecosystem-04]
 
@@ -70,6 +70,7 @@ summary: "Canonical tools (default vs alts, when-to-use-which), each with its ag
 | **shadcn** (CLI 4.11) | `shadcn init -t next --base radix` · `add <c> --dry-run/--diff/--view` · `info` · `docs <c>` · `build` · `migrate radix` | component gen + **agent introspection** (`info`/`docs` self-serve) | none |
 | **@next/codemod** | `npx @next/codemod@canary upgrade latest` · `... next-lint-to-eslint-cli .` | deterministic version migration (then grep the gap) | none |
 | **@tailwindcss/upgrade** | `npx @tailwindcss/upgrade` | v3→v4 migration (clean branch; may pin `@config`) | none |
+| **logo-design-skill** (v1.4.5, MIT) | Clone tag `v1.4.5` of `github.com/kaankiziltug/logo-design-skill` outside the app · `python3 logo-design-skill/skills/logo-design/scripts/export_variants.py mark.svg --web-icons --icon-bg "<tile hex>" --icon-fg keep --out-dir icons` | web icons from one SVG mark. Copy `favicon.ico` to `app/favicon.ico`, `favicon.svg` to `app/icon.svg`, `apple-touch-icon.png` to `app/apple-icon.png`. Needs a PNG renderer (cairosvg or Chrome). Never ship its library logos: they are other owners' trademarks | none |
 
 - **Scaffold-not-fork** (→ [[OPINIONS]] O10): `shadcn init -t next --base radix` + mine `vercel/next-app-router-playground` (patterns), `vercel/ai-chatbot` (generative-UI/tool-cards), `vercel/next-forge` (monorepo shape), `ixartz/Next-js-Boilerplate` (test/CI/a11y tooling). **Blacklist** (Next-13/14/15 stale): `steven-tey/precedent`, old `t3-oss/create-t3-app`, `next-saas-starter`, `relivator`, `shadcn-ui/next-template`. [ecosystem-08]
 - **Always `--dry-run`/`--diff` before a multi-file write** (an agent can't easily undo). [ecosystem-09]
@@ -91,9 +92,11 @@ summary: "Canonical tools (default vs alts, when-to-use-which), each with its ag
 
 ## §6 — MCP SERVERS (agent surface) — current vs to-add
 
-**Already wired in `pixel/.mcp.json`:** `github` (`@modelcontextprotocol/server-github`, needs `GITHUB_PERSONAL_ACCESS_TOKEN`) · `context7` (`@upstash/context7-mcp`, no key — **version-correct docs, counters training-cutoff staleness**) · `memory` (`@modelcontextprotocol/server-memory`, `MEMORY_FILE_PATH=./memory/MEMORY.md`) · `obsidian` (`@bitbonsai/mcpvault`, `VAULT_PATH=./brain`).
+**Already wired in `pixel/.mcp.json` (no secrets):** `pixel` (its own server, from GitHub) · `context7` (`@upstash/context7-mcp`, no key — **version-correct docs, counters training-cutoff staleness**) · `next-devtools` (`next-devtools-mcp`) · `shadcn` (`shadcn@latest mcp`).
 
-**To ADD (Wave-P intake — verify package+config, then test connect → [[GAPS-AND-DISPUTES]] §10):**
+**Wired in `pixel/.mcp.dev.json` (for work on pixel itself):** `pixel-local` (`node dist/mcp-server.js`) · `github` (`@modelcontextprotocol/server-github`, needs `GITHUB_PERSONAL_ACCESS_TOKEN`) · `obsidian` (`@bitbonsai/mcpvault`, `VAULT_PATH=./brain`).
+
+**The Wave-P intake list (the first two are now in `.mcp.json`; for the rest, verify package+config, then test connect → [[GAPS-AND-DISPUTES]] §10):**
 
 | MCP | Gives the agent | Secrets | Confidence |
 |---|---|---|---|
@@ -128,4 +131,4 @@ Nightly `re-verify-tool-matrix` re-runs `npm view` on every pinned package and c
 - X/HN/Reddit practitioner threads → feed `research/raw/field-*.md` (the missing pass, [[GAPS-AND-DISPUTES]] §7)
 
 ## Sources
-Tool choices, versions, and agent surfaces trace to `research/raw/ecosystem-01..09` (npm-verified 2026-06-11) and `pixel/{.mcp.json, .env.example}` (read for the actual wired servers + secret names). Defaults vs alts mirror the verdicts in `ecosystem-10-tradeoffs-matrix.md`; see [[OPINIONS]] for the stances and [[GAPS-AND-DISPUTES]] for the unconfirmed v0 key name + the 3 to-add MCPs.
+Tool choices, versions, and agent surfaces trace to `research/raw/ecosystem-01..09` (npm-verified 2026-06-11) and `pixel/{.mcp.json, .env.example}` (read for the actual wired servers + secret names). Defaults vs alts mirror the verdicts in `ecosystem-10-tradeoffs-matrix.md`; see [[OPINIONS]] for the stances and [[GAPS-AND-DISPUTES]] for the unconfirmed v0 key name + the intake-list MCPs.
