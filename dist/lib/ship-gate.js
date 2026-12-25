@@ -8,18 +8,35 @@
 // (pass===false) → overall fail. `--sandbox` runs the build/gate inside an E2B envelope, which
 // is wired by E17 (src/lib/sandbox.ts, a separate stream) — this module only calls the hook.
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { run } from "./exec.js";
 /** Resolve the `src/` (or app root) impeccable should scan inside `dir`. */
 function impeccableTarget(dir) {
     // A root app/ or pages/ beside src/ holds the real pages, so scan the whole dir rather than src/ alone.
     const rootPages = existsSync(join(dir, "app")) || existsSync(join(dir, "pages"));
     const src = rootPages ? [] : [join(dir, "src")];
-    for (const c of [join(dir, "app", "src"), ...src, dir]) {
+    for (const c of [...src, dir]) {
         if (existsSync(c))
             return c;
     }
     return dir;
+}
+/** Name the findings in impeccable's JSON output; output that is not JSON keeps its last lines. */
+function describeFailure(dir, stdout, stderr) {
+    try {
+        const parsed = JSON.parse(stdout);
+        const findings = Array.isArray(parsed) ? parsed : parsed.findings;
+        const named = findings.map((f) => {
+            const where = f.file ? ` ${relative(dir, f.file)}${f.line ? `:${f.line}` : ""}` : "";
+            return `${f.antipattern ?? "finding"}${where}`;
+        });
+        if (named.length > 0)
+            return `${named.length} slop finding(s): ${[...new Set(named)].join(", ")}`.slice(0, 200);
+    }
+    catch {
+        /* not the findings JSON (an npm error, for example), so show the raw tail below */
+    }
+    return (stdout || stderr).split("\n").slice(-3).join(" ").slice(0, 200);
 }
 /**
  * Run the ordered ship gate over a tree. `runApp` (steps 2/3/7 need a booted app) is left to
@@ -43,8 +60,8 @@ export function runShipGate(dir) {
     }
     else {
         hardFail = true;
-        const tail = (imp.stdout || imp.stderr).split("\n").slice(-3).join(" ").slice(0, 200);
-        steps.push({ gate: "impeccable", pass: false, detail: tail || `exit ${imp.code}` });
+        const detail = describeFailure(dir, imp.stdout, imp.stderr);
+        steps.push({ gate: "impeccable", pass: false, detail: detail || `exit ${imp.code}` });
     }
     // ── Steps 2-3 · axe-playwright + lighthouse-ci — need a running app. ───────────────────────
     // Without a booted server we record SKIP (the acceptance pipeline / cockpit E2E boots the app

@@ -57,5 +57,8 @@ export function brainSearch(query, limit = 5) {
         return { query, hits: [], note: "bash not available to run the brain search script" };
     }
     const hits = parseHits(res.stdout).slice(0, limit);
+    // The script exits 0 when nothing matches, so any other code with no hits is a broken search.
+    if (!res.ok && hits.length === 0)
+        return { query, hits, note: `search script failed (exit ${res.code})` };
     return { query, hits };
 }

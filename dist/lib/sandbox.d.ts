@@ -4,10 +4,10 @@ export interface SandboxAuditResult {
     readonly coldStartMs: number;
     readonly rc: number;
 }
-/** Collect uploadable source files under `root`, skipping heavy/derived dirs. Returns {path,data}. */
+/** Collect uploadable files under `root`, skipping heavy/derived dirs. `max` counts source files, not images, fonts or wasm. */
 export declare function collectSource(root: string, max?: number): {
     path: string;
-    data: string;
+    data: string | ArrayBuffer;
 }[];
 /** Wrap `cmd` so the marker carries its own exit code; without pipefail `$?` is the exit code of `tail`. */
 export declare function wrapCommand(cmd: string): string;

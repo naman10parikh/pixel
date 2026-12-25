@@ -271,19 +271,19 @@ function looksLikeCode(s) {
 const SLOP_PATTERNS = [
   {
     rule: "O-F1 violet-prior",
-    regex: /\b(?:bg|text|from|to|via|border|ring|fill|stroke)-(?:violet|indigo)-\d{2,3}\b|#6b21a8|#581c87|#8b5cf6/i,
+    regex: /\b(?:bg|text|from|to|via|border|ring|fill|stroke)-(?:violet|indigo|purple)-\d{2,3}\b|#6b21a8|#581c87|#8b5cf6/i,
     message:
       "O-F1: the violet/indigo prior is the #1 AI-slop tell (Wathan apologized for seeding it) — use warm-black #141312 + ONE non-purple OKLCH accent.",
   },
   {
     rule: "O-F6 inter-for-everything",
-    regex: /font-family\s*:\s*['"]?Inter\b|\bfont-\[?['"]?Inter['"]?\]?/i,
+    regex: /font-?family\s*[:=]\s*['"`\\]*Inter\b|\bfont-\[?['"]?Inter['"]?\]?|\bimport\s*\{[^}]*\bInter\b[^}]*\}\s*from\s*['"]next\/font\/google['"]/i,
     message:
       "O-F6: Inter-for-everything reads AI-generated — pair a serif display with the sans body; the serif/sans pairing is the highest-impact anti-slop change.",
   },
   {
     rule: "O-HS5 gray-placeholder",
-    regex: /\b(?:bg)-(?:gray|zinc|slate|neutral)-(?:[12]00|300)\b/,
+    regex: /<(div|figure|section|aside)\b(?!(?:=>|[^>])*?(?:\b[hw]-px\b|\{\s*\.\.\.|dangerouslySetInnerHTML))(?:=>|[^>])*?(?<![\w:-])bg-(?:gray|zinc|slate|neutral)-[123]00\b(?:=>|[^>])*?(?:\/>|>(?:\s|<!--(?:(?!-->)[\s\S])*-->|\{\s*\/\*(?:(?!\*\/)[\s\S])*\*\/\s*\})*<\/\1>)/,
     message: "O-HS5: light-gray placeholder boxes are a slop tell — use a gradient or an icon, never a gray box.",
   },
 ];

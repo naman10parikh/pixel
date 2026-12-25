@@ -19,7 +19,7 @@ export interface BrainHit {
 export interface BrainSearchResult {
   readonly query: string;
   readonly hits: BrainHit[];
-  readonly note?: string; // set when the script is unavailable
+  readonly note?: string; // set when the search could not run (empty query, script missing or failed)
 }
 
 // The A5 search script lives at <repo-root>/scripts/memory-search.sh. Resolve relative to this
@@ -73,5 +73,7 @@ export function brainSearch(query: string, limit = 5): BrainSearchResult {
     return { query, hits: [], note: "bash not available to run the brain search script" };
   }
   const hits = parseHits(res.stdout).slice(0, limit);
+  // The script exits 0 when nothing matches, so any other code with no hits is a broken search.
+  if (!res.ok && hits.length === 0) return { query, hits, note: `search script failed (exit ${res.code})` };
   return { query, hits };
 }

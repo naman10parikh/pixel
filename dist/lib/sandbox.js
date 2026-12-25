@@ -33,6 +33,9 @@ import { join, relative, resolve } from "node:path";
 const HEAP_CAP_MB = 400;
 /** Cap the source upload so a runaway tree can't stall the boot path. */
 const MAX_UPLOAD_FILES = 600;
+/** Images, fonts and wasm a build can import. They are uploaded as bytes, up to this total size. */
+const ASSET = /\.(png|jpg|jpeg|gif|ico|bmp|webp|avif|woff2?|ttf|otf|wasm)$/i;
+const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 /** Read E2B_API_KEY from process.env, falling back to a minimal parse of the gitignored .env. */
 function readE2BKey(repoRoot) {
     if (process.env.E2B_API_KEY)
@@ -55,18 +58,24 @@ function sourceRoot(dir) {
     }
     return dir;
 }
-/** Collect uploadable source files under `root`, skipping heavy/derived dirs. Returns {path,data}. */
+/** Collect uploadable files under `root`, skipping heavy/derived dirs. `max` counts source files, not images, fonts or wasm. */
 export function collectSource(root, max = MAX_UPLOAD_FILES) {
-    const SKIP = new Set(["node_modules", ".git", ".next", "dist", ".turbo", "coverage"]);
+    const SKIP = new Set(["node_modules", ".git", ".next", ".turbo"]);
+    // Tool output only at the root or beside a package.json; deeper down it can be a real route (app/coverage).
+    const OUTPUT = new Set(["dist", "coverage"]);
     const files = [];
+    let sources = 0;
+    let assetBytes = 0;
     const walk = (d) => {
-        if (files.length >= max)
+        if (sources >= max)
             return;
-        for (const name of readdirSync(d)) {
-            if (SKIP.has(name))
+        const names = readdirSync(d);
+        const isPackage = d === root || names.includes("package.json");
+        for (const name of names) {
+            if (SKIP.has(name) || (isPackage && OUTPUT.has(name)))
                 continue;
             // Secrets stay on the host: the sandbox runs untrusted code that could read them.
-            if (/^\.env(rc)?(\.|$)|\.(pem|key)$/i.test(name))
+            if (/^\.env(rc)?(\.|$)|^\.(npmrc|netrc|yarnrc\.yml)$|\.(pem|key)$/i.test(name))
                 continue;
             const p = join(d, name);
             const s = lstatSync(p);
@@ -75,13 +84,20 @@ export function collectSource(root, max = MAX_UPLOAD_FILES) {
                 continue;
             if (s.isDirectory())
                 walk(p);
-            else if (s.size < 512 * 1024) {
-                // skip binaries (favicon etc.) — only text source matters for build+gate.
-                if (/\.(png|jpg|jpeg|gif|ico|webp|woff2?|ttf|otf|mp4|pdf)$/i.test(name))
+            else if (/\.(mp4|pdf)$/i.test(name))
+                continue;
+            else if (ASSET.test(name)) {
+                // A static import or a local font needs the real bytes, or the build fails.
+                if (assetBytes + s.size > MAX_ASSET_BYTES)
                     continue;
-                files.push({ path: relative(root, p), data: readFileSync(p, "utf8") });
+                assetBytes += s.size;
+                files.push({ path: relative(root, p), data: new Uint8Array(readFileSync(p)).buffer });
             }
-            if (files.length >= max)
+            else if (s.size < 512 * 1024) {
+                files.push({ path: relative(root, p), data: readFileSync(p, "utf8") });
+                sources++;
+            }
+            if (sources >= max)
                 return;
         }
     };
@@ -96,9 +112,11 @@ export function wrapCommand(cmd) {
  * Run a command in the sandbox capturing its TRUE exit code without the SDK throwing.
  * We append `; echo __RC__=$?` so the wrapping shell always exits 0 (the SDK only throws on a
  * non-zero handle exit); we then parse the marker for the real rc. `2>&1 | tail` keeps the detail
- * bounded. Never throws — a transport error returns rc -1 with the message.
+ * bounded. A command that runs out of time returns rc 124. A dropped connection throws, so the caller
+ * records a skip.
  */
 async function sh(sandbox, cmd, timeoutMs) {
+    const started = Date.now();
     try {
         // `requestTimeoutMs: 0` disables the 60s handshake abort (long installs need it); `timeoutMs`
         // remains the real process budget. The subshell + marker makes the outer exit always 0.
@@ -113,8 +131,14 @@ async function sh(sandbox, cmd, timeoutMs) {
         return { rc, tail };
     }
     catch (err) {
-        // A transport/handshake failure (not a command non-zero) — surface it, don't crash the audit.
-        return { rc: -1, tail: err instanceof Error ? err.message.slice(0, 200) : String(err) };
+        const tail = err instanceof Error ? err.message.slice(0, 200) : String(err);
+        // The command itself died or used up its time: that is a result about the app, so it stays a failure.
+        const exitCode = err?.exitCode;
+        if (typeof exitCode === "number")
+            return { rc: exitCode > 0 ? exitCode : 1, tail };
+        if (Date.now() - started >= timeoutMs - 1000)
+            return { rc: 124, tail };
+        throw err; // the connection dropped, which says nothing about the app
     }
 }
 /** Map an install/build exit code to an honest gate detail (names OOM + the fix). */
@@ -124,8 +148,8 @@ function explainRc(rc, what, tail) {
     }
     if (rc === 127)
         return `${what} command not found (rc 127) — ${tail}`;
-    if (rc === -1)
-        return `${what} transport error — ${tail}`;
+    if (rc === 124)
+        return `${what} ran out of time — ${tail}`;
     return `${what} rc ${rc}${tail ? ` — ${tail}` : ""}`;
 }
 /**
@@ -163,18 +187,20 @@ export async function auditInSandbox(dir) {
     try {
         // ── cold start (the measured headline metric) ─────────────────────────────────────────────
         const t0 = Date.now();
-        sandbox = await Sandbox.create({ apiKey: key, timeoutMs: 600_000 });
+        // Must outlive the upload (60s) plus every step below (945s in all); `finally` kills it as soon as we are done.
+        sandbox = await Sandbox.create({ apiKey: key, timeoutMs: 1_020_000 });
         coldStartMs = Date.now() - t0;
         steps.push({ gate: "sandbox-cold-start", pass: coldStartMs <= 500 ? true : null, detail: `${coldStartMs}ms (target ≤500ms)` });
         // ── upload the app source into /home/user/app ─────────────────────────────────────────────
         const root = sourceRoot(target);
         const files = collectSource(root, MAX_UPLOAD_FILES + 1).map((f) => ({ path: join("/home/user/app", f.path), data: f.data }));
-        if (files.length > MAX_UPLOAD_FILES) {
+        const sourceCount = files.filter((f) => typeof f.data === "string").length;
+        if (sourceCount > MAX_UPLOAD_FILES) {
             // A cut upload would gate only part of the app, so it must not pass.
             steps.push({ gate: "sandbox-upload", pass: false, detail: `more than ${MAX_UPLOAD_FILES} source files, so the whole app cannot be checked` });
             return { steps, coldStartMs, rc: 1 };
         }
-        if (files.length === 0) {
+        if (sourceCount === 0) {
             steps.push({ gate: "sandbox-upload", pass: false, detail: "no source files found to upload" });
             return { steps, coldStartMs, rc: 1 };
         }
@@ -211,7 +237,8 @@ export async function auditInSandbox(dir) {
     }
     catch (err) {
         steps.push({ gate: "sandbox", pass: null, detail: `sandbox boot/transport error (network?) — ${err instanceof Error ? err.message : String(err)}` });
-        return { steps, coldStartMs, rc: 0 }; // an infra failure is a SKIP, not a harness FAIL
+        // An infra failure is a SKIP, not a harness FAIL, but it must not hide a failure found before it.
+        return { steps, coldStartMs, rc: steps.some((s) => s.pass === false) ? 1 : 0 };
     }
     finally {
         if (sandbox) {
