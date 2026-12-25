@@ -35,7 +35,7 @@ const SCRIPT = resolve(import.meta.dirname, "..", "..", "scripts", "memory-searc
  */
 function parseHits(stdout: string): BrainHit[] {
   const hits: BrainHit[] = [];
-  const headerRe = /^\[\d+\]\s+(\S+)\s+\(score:\s*(\d+)\)/;
+  const headerRe = /^\[\d+\]\s+(.+?)\s+\(score:\s*(\d+)\)/; // .+? — "MOC - pixel.md" has spaces
   const lines = stdout.split("\n");
   let current: { file: string; score: number; buf: string[] } | null = null;
   const flush = (): void => {
@@ -51,7 +51,8 @@ function parseHits(stdout: string): BrainHit[] {
     if (m) {
       flush();
       current = { file: m[1], score: Number(m[2]), buf: [] };
-    } else if (current) {
+    } else if (current && ln.startsWith("    ")) {
+      // Snippet lines are indented; the script's closing "Found N matching files" line is not.
       current.buf.push(ln);
     }
   }

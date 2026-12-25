@@ -216,7 +216,9 @@ export async function runScaffold(dir, opts) {
     }
     // ── 3 · shadcn init on top (Radix primitives) — best-effort; app is buildable without it. ────
     console.log(chalk.dim(`  initializing shadcn (--base ${opts.base}) …`));
-    const shadcn = run("npx", ["--yes", "shadcn@latest", "init", "--base", opts.base, "--yes", "-d"], { cwd: target, timeoutMs: 300_000 });
+    // shadcn's own name for Base UI is `base`; it rejects `base-ui`.
+    const shadcnBase = opts.base === "base-ui" ? "base" : opts.base;
+    const shadcn = run("npx", ["--yes", "shadcn@latest", "init", "--base", shadcnBase, "--yes", "-d"], { cwd: target, timeoutMs: 300_000 });
     toolCalls++;
     gates.push({
         gate: "shadcn-init",

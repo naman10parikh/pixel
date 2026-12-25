@@ -68,7 +68,7 @@ const PATTERNS = [
     {
         // §1.4 — single-arg revalidateTag call (drops SWR in 16). String-literal arg, no 2nd profile arg.
         id: "revalidatetag-1arg",
-        regex: /\brevalidateTag\(\s*['"`][\w.-]+['"`]\s*\)/,
+        regex: /\brevalidateTag\(\s*(?:"[^"]+"|'[^']+'|`[^`]+`)\s*,?\s*\)/,
         message: "PITFALL §1.4: single-arg revalidateTag(tag) silently loses SWR in Next 16 — add a profile e.g. revalidateTag(tag,'max'), or use updateTag(tag).",
     },
 ];
@@ -120,16 +120,13 @@ export function runGrepSet(root) {
             }
         }
         // §0 #1 — residual SYNC params/searchParams access (Next 16 made them Promises). We flag a
-        // `params.` / `searchParams.` member access only when it is NOT preceded by `await ` on the
-        // same line and not destructured-from-await — a heuristic, faithful to the §0 comment that
-        // expects "only awaited or destructured-from-await" usages to remain.
+        // member access or a destructure unless the same name was awaited above it in scope — a
+        // heuristic, faithful to the §0 comment that expects "only awaited or destructured-from-await"
+        // usages to remain. See hasSyncParams.
         if ([".ts", ".tsx"].includes(extname(file))) {
             for (let i = 0; i < lines.length; i++) {
-                const ln = lines[i];
-                if (!/\b(params|searchParams)\s*\./.test(ln))
+                if (!hasSyncParams(lines, i))
                     continue;
-                if (/\bawait\b/.test(ln))
-                    continue; // awaited on this line — fine
                 findings.push({
                     id: "params-sync",
                     file,
@@ -140,6 +137,50 @@ export function runGrepSet(root) {
         }
     }
     return findings;
+}
+// `params.x` / `params?.x` (not a sentence that ends in "params."), or a destructure `const { x } = params;`.
+const SYNC_PARAMS = /\b(params|searchParams)\s*\??\.(?=[\w$[])|\}\s*=\s*(?:(?:props|context|ctx)\.)?(params|searchParams)\s*(?:;|$)/g;
+// Method calls that only a URLSearchParams has; the page prop was always a plain object.
+const URL_SEARCH_PARAMS_CALL = /^(?:get|getAll|has|set|append|delete|toString|entries|keys|values|forEach|sort)\(/;
+/** Does line `at` read params/searchParams without an await? */
+function hasSyncParams(lines, at) {
+    const ln = lines[at];
+    for (const m of ln.matchAll(SYNC_PARAMS)) {
+        const start = m.index ?? 0;
+        const name = m[1] ?? m[2];
+        const rest = ln.slice(start + m[0].length);
+        if (m[1] && /^then\(/.test(rest))
+            continue; // used as the Promise it is
+        if (m[1] === "searchParams" && URL_SEARCH_PARAMS_CALL.test(rest))
+            continue;
+        // `props.params.x` is sync even when a local `params` was awaited (`...params.x` is a spread).
+        const onObject = new RegExp(`(?<!\\.)\\.${name}`).test(ln.slice(Math.max(0, start - 2), start + m[0].length));
+        if (onObject || !resolvedAbove(lines, at, start, name))
+            return true;
+    }
+    return false;
+}
+/**
+ * Before this point, in an enclosing block: is `name` declared from an await, use(), a client hook or `new`,
+ * or is it a helper's own typed argument (`list(params: X)`) and so not the page prop?
+ */
+function resolvedAbove(lines, at, col, name) {
+    const decl = new RegExp(`\\b(?:const|let|var)\\s+${name}\\b[^=]*=\\s*\\(*\\s*(?:await\\b|new\\b|(?:React\\.)?use(?:Params|SearchParams)?(?:<[^>]*>)?\\()`);
+    const arg = new RegExp(`\\(\\s*${name}\\??\\s*:(?!\\s*Promise\\b)`);
+    const before = lines[at].slice(0, col);
+    if (decl.test(before) || arg.test(before))
+        return true;
+    let depth = 0; // blocks closed minus blocks opened, walking up
+    let outer = 0; // the outermost enclosing block reached so far
+    for (let i = at - 1; i >= 0; i--) {
+        const net = lines[i].split("}").length - lines[i].split("{").length;
+        // An argument counts only when its line opens the block we are in, not for a one-line helper.
+        if (depth <= outer && (decl.test(lines[i]) || (net < 0 && arg.test(lines[i]))))
+            return true;
+        depth += net;
+        outer = Math.min(outer, depth);
+    }
+    return false;
 }
 /** The pattern ids, exported so the B10 hook can reuse the exact same set. */
 export const GREP_SET_RULES = PATTERNS.map((p) => p.id).concat([

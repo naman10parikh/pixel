@@ -27,7 +27,7 @@
 // `E2B_API_KEY` is read from the gitignored `.env` (CP122 port-keys pattern, D7). We parse `.env`
 // ourselves (no dotenv dep — surgical) only for the key we need, and only if it's not already in
 // process.env. The value is never logged.
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 /** Node heap cap (MB) for in-sandbox install/build — fits under the default 512MB template. */
 const HEAP_CAP_MB = 400;
@@ -69,7 +69,10 @@ export function collectSource(root, max = MAX_UPLOAD_FILES) {
             if (/^\.env(rc)?(\.|$)|\.(pem|key)$/i.test(name))
                 continue;
             const p = join(d, name);
-            const s = statSync(p);
+            const s = lstatSync(p);
+            // Never follow a symlink: an untrusted app could point one at a host file outside `root`.
+            if (s.isSymbolicLink())
+                continue;
             if (s.isDirectory())
                 walk(p);
             else if (s.size < 512 * 1024) {
@@ -165,7 +168,12 @@ export async function auditInSandbox(dir) {
         steps.push({ gate: "sandbox-cold-start", pass: coldStartMs <= 500 ? true : null, detail: `${coldStartMs}ms (target ≤500ms)` });
         // ── upload the app source into /home/user/app ─────────────────────────────────────────────
         const root = sourceRoot(target);
-        const files = collectSource(root).map((f) => ({ path: join("/home/user/app", f.path), data: f.data }));
+        const files = collectSource(root, MAX_UPLOAD_FILES + 1).map((f) => ({ path: join("/home/user/app", f.path), data: f.data }));
+        if (files.length > MAX_UPLOAD_FILES) {
+            // A cut upload would gate only part of the app, so it must not pass.
+            steps.push({ gate: "sandbox-upload", pass: false, detail: `more than ${MAX_UPLOAD_FILES} source files, so the whole app cannot be checked` });
+            return { steps, coldStartMs, rc: 1 };
+        }
         if (files.length === 0) {
             steps.push({ gate: "sandbox-upload", pass: false, detail: "no source files found to upload" });
             return { steps, coldStartMs, rc: 1 };

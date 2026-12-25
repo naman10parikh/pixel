@@ -23,7 +23,7 @@ playwright-cli -s=check screenshot --filename=desktop.png
 playwright-cli -s=check close
 ```
 
-Refs come from the newest snapshot. Take a new one after the page changes. Open each screenshot and look at it. A screenshot nobody read proves nothing.
+Refs come from the newest snapshot. Take a new one after the page changes. A screenshot stops at the visible part of the page; [`--full-page`](https://github.com/microsoft/playwright-cli#readme) takes all of it. Open each screenshot and look at it. A screenshot nobody read proves nothing. Walk the flow by clicking and typing, as a user would. A result forced with `eval` or `run-code` does not prove the flow works. [Testing agents sometimes take this shortcut](https://cognition.com/blog/testing-development).
 
 Look for: broken layout, sideways scroll, unreadable text, the wrong fonts or colours, buttons that do nothing, a missing loading or error state.
 

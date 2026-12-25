@@ -12,7 +12,7 @@
 // detect` itself (GT14) — it is what the cockpit Mockup Gallery (G25) renders.
 
 import chalk from "chalk";
-import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, writeFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { logStep, startTimer } from "./logger.js";
 import type { GateResult } from "./logger.js";
@@ -115,10 +115,24 @@ export async function runMockPipeline(
   }
 
   // (b) the scaffolded Next 16 app — the buildable structure (needs npm registry egress).
-  // If the app dir exists from a prior run, clear it so runScaffold's "must be empty" gate passes.
-  if (existsSync(appDir)) rmSync(appDir, { recursive: true, force: true });
+  // If the app dir exists from a prior run, move it aside so runScaffold's "must be empty" gate passes.
+  // It is deleted only once the new app exists; a failed scaffold puts it back.
+  const keptApp = join(out, `app.previous-${process.pid}`);
+  const hadApp = existsSync(appDir);
+  if (hadApp) renameSync(appDir, keptApp);
   console.log(chalk.dim("  scaffolding the Next 16 app …"));
-  const scaffoldExit = await runScaffold(appDir, { base: "radix" });
+  let scaffoldExit = 1;
+  try {
+    scaffoldExit = await runScaffold(appDir, { base: "radix" });
+  } finally {
+    if (hadApp && scaffoldExit === 0) {
+      rmSync(keptApp, { recursive: true, force: true });
+    } else if (hadApp) {
+      rmSync(appDir, { recursive: true, force: true }); // only what the failed scaffold left behind
+      renameSync(keptApp, appDir);
+      console.error(chalk.yellow(`  no new app was scaffolded, so the earlier one is kept: ${appDir}`));
+    }
+  }
   toolCalls++;
   const appPath = scaffoldExit === 0 ? appDir : null;
   gate.push({

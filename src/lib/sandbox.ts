@@ -28,7 +28,7 @@
 // ourselves (no dotenv dep — surgical) only for the key we need, and only if it's not already in
 // process.env. The value is never logged.
 
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import type { GateResult } from "./logger.js";
 
@@ -74,7 +74,9 @@ export function collectSource(root: string, max = MAX_UPLOAD_FILES): { path: str
       // Secrets stay on the host: the sandbox runs untrusted code that could read them.
       if (/^\.env(rc)?(\.|$)|\.(pem|key)$/i.test(name)) continue;
       const p = join(d, name);
-      const s = statSync(p);
+      const s = lstatSync(p);
+      // Never follow a symlink: an untrusted app could point one at a host file outside `root`.
+      if (s.isSymbolicLink()) continue;
       if (s.isDirectory()) walk(p);
       else if (s.size < 512 * 1024) {
         // skip binaries (favicon etc.) — only text source matters for build+gate.
@@ -182,7 +184,12 @@ export async function auditInSandbox(dir: string): Promise<SandboxAuditResult> {
 
     // ── upload the app source into /home/user/app ─────────────────────────────────────────────
     const root = sourceRoot(target);
-    const files = collectSource(root).map((f) => ({ path: join("/home/user/app", f.path), data: f.data }));
+    const files = collectSource(root, MAX_UPLOAD_FILES + 1).map((f) => ({ path: join("/home/user/app", f.path), data: f.data }));
+    if (files.length > MAX_UPLOAD_FILES) {
+      // A cut upload would gate only part of the app, so it must not pass.
+      steps.push({ gate: "sandbox-upload", pass: false, detail: `more than ${MAX_UPLOAD_FILES} source files, so the whole app cannot be checked` });
+      return { steps, coldStartMs, rc: 1 };
+    }
     if (files.length === 0) {
       steps.push({ gate: "sandbox-upload", pass: false, detail: "no source files found to upload" });
       return { steps, coldStartMs, rc: 1 };

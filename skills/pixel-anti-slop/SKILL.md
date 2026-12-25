@@ -46,7 +46,7 @@ allowed-tools: Bash(npx impeccable:*), Read, Grep
 - Verdict: **SHIP** (0 violations + human pass) or **DRAFT — must fix** (the named tells).
 
 ## verify
-`npx impeccable detect --json <dir>/src` exits 0 AND no `#000`/`#09090b`/`bg-indigo`/`font-inter`-as-sole-face in the emitted tokens.
+Both step 1 scans (source and running page) exit 0 with no scan error on stderr AND no `#000`/`#09090b`/`bg-indigo`/`font-inter`-as-sole-face in the emitted tokens.
 
 ## sources
 brain/OPINIONS.md O-HS1..7, O-F1, O-F6, O-F8, O7, O11 · brain/KNOWN-PITFALLS.md §7.4 · `impeccable` (npm, keyless).

@@ -60,7 +60,10 @@ export function tasteCheck(code) {
         findings = runGrepSet(tmp);
     }
     catch (err) {
-        console.warn("[taste-check] grep-set over snippet failed:", err instanceof Error ? err.message : String(err));
+        const reason = err instanceof Error ? err.message : String(err);
+        console.warn("[taste-check] grep-set over snippet failed:", reason);
+        // A scan that did not run is not a clean scan.
+        findings = [{ id: "grep-set-not-run", file: "snippet.tsx", message: `The stale-pattern scan could not run: ${reason}` }];
     }
     finally {
         if (tmp) {
