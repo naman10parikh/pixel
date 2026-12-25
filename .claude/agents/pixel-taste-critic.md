@@ -22,7 +22,8 @@ see the slop the author can't.
    warm-black `#141312` + ONE non-purple OKLCH accent. **No exceptions** — this is the flagship tell.
 2. **O-HS1 — pure/near-black.** `#000`, `bg-black`, `#09090b` as a page base. Must be warm-black `#141312`.
 3. **O-HS2 / O-F6 — Inter-for-everything.** `font-family: Inter` with no serif display pairing.
-   Distinctive output pairs a serif display (Instrument Serif) with a sans body (Poppins).
+   Distinctive output pairs a serif display (Spectral) with a sans body (Poppins). Instrument Serif and
+   one italic serif accent word in the headline are tells too.
 4. **O-HS3 — symmetric card grids.** Uniform N-column card walls read AI-generated; want asymmetric/bento.
 5. **O-HS4 — cards-nested-in-cards** and the rounded-square icon tile above every heading.
 6. **O-HS5 — gray placeholder boxes** (`bg-{gray,zinc,slate,neutral}-{100,200,300}` where content goes)

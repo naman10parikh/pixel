@@ -54,7 +54,7 @@ Then run `pnpm build && pnpm test && npm run eval`. CI also runs [eval/acceptanc
 
 **How do I run its tests and evals?** Run `pnpm install && pnpm build`, then `pnpm test` for the Node tests in [test/](../test/). `npm run eval` runs [eval/eval.mjs](../eval/eval.mjs) over the golden tasks. A task that needs a running app is a skip, not a pass. [eval/acceptance.mjs](../eval/acceptance.mjs) runs `pixel mock` end to end and boots the app for a browser smoke test.
 
-**What does it not do?** In the ship gate, only impeccable runs for real. Accessibility, Lighthouse, the design audit, security and visual proof are logged as skipped. If `npx` cannot fetch impeccable, that step is skipped, not failed. The v0 draft does not feed the mockup or the app. `pixel mock` never builds in E2B: it accepts `--no-sandbox`, but only `pixel audit --sandbox` uses E2B. The code notes that a full Next.js install runs out of memory in E2B's default 512 MB template. The sandbox gate then records a failure that names the cause.
+**What does it not do?** In the ship gate, only impeccable runs for real. Accessibility, Lighthouse, the design audit, security and visual proof are logged as skipped. If `npx` itself is missing, that step is skipped and the gate exits 0. If `npx` runs but cannot fetch impeccable, the step fails. The v0 draft does not feed the mockup or the app. `pixel mock` never builds in E2B: it accepts `--no-sandbox`, but only `pixel audit --sandbox` uses E2B. The code notes that a full Next.js install runs out of memory in E2B's default 512 MB template. The sandbox gate then records a failure that names the cause.
 
 ## More
 

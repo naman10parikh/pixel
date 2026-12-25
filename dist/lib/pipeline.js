@@ -33,6 +33,12 @@ export async function runMockPipeline(brief, opts) {
         logStep("mock", "discover", { exit: 2, gate_results: [{ gate: "brief", pass: false, detail: "empty brief — refused (O11)" }], brief: "" });
         return { exit: 2, out, mockupPath: null, appPath: null, gate: [] };
     }
+    // Step 3 deletes <out>/app. Refuse unless an earlier mock run made it (that run leaves mockup/index.html beside it).
+    if (existsSync(appDir) && !existsSync(join(mockupDir, "index.html"))) {
+        console.error(chalk.red(`pixel mock: ${appDir} exists and was not made by pixel mock. Choose another --out.`));
+        logStep("mock", "discover", { exit: 2, gate_results: [{ gate: "out-dir", pass: false, detail: "app/ not made by pixel mock" }], brief });
+        return { exit: 2, out, mockupPath: null, appPath: null, gate: [] };
+    }
     if (!existsSync(out))
         mkdirSync(out, { recursive: true });
     console.log(chalk.bold(`pixel mock`), chalk.dim(`→ ${out}  (discover → generate → gate → emit)`));

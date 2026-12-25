@@ -32,8 +32,8 @@ Read `brain/` first.
 - `pixel scaffold [DIR] [--base radix]`: clean Next 16 app via `shadcn init -t next --base radix`; wires Tailwind v4 @theme + house tokens.
 - `pixel design "<brief>" [--vertical …]`: discovery brief + FIRST/SECOND/THIRD hierarchy map. NO BRIEF = NO DESIGN.
 - `pixel generate "<prompt>" [--model …] [--out DIR]`: v0 Platform API draft (untrusted — must pass `pixel audit`).
-- `pixel audit [DIR] [--sandbox] [--fix]`: the 7-step ship gate — impeccable → axe → lhci → 12-dim → manual-a11y → security → visual. Exit-code gate.
-- `pixel verify [DIR]`: the silent-failure assertion set — §0 grep-set + build + screenshot + console=0-hydration.
+- `pixel audit [DIR] [--sandbox] [--fix]`: the 7-step ship gate. Only impeccable runs and sets the exit code; axe, lhci, 12-dim, manual-a11y, security and visual are listed as skipped, for you to run.
+- `pixel verify [DIR]`: the silent-failure check: §0 grep-set + build. It takes no screenshot and reads no console.
 - `pixel migrate [DIR] [--from 15]`: codemod-then-grep upgrade, then `pixel verify` for the gap.
 - `pixel cockpit [--port 7780]`: serve the localhost cockpit (brain browser · run log · eval scores · ask-the-employee · mockup gallery).
 - `pixel logs [--last N]`: aggregate `logs/runs.jsonl` (cost/latency/gate-results per run).
@@ -78,11 +78,11 @@ Read `brain/` first.
 
 ## Acceptance test (the bar)
 
-`pixel mock "<brief>"` → ICP-aware mockup + scaffolded Next 16 app, then `npx impeccable detect --json <out>/app/src` exits 0 (keyless) AND a Playwright smoke passes. Run by the red-blocking `acceptance` job in [.github/workflows/ci.yml](.github/workflows/ci.yml); it is GT1 in `eval/eval.mjs`.
+`pixel mock "<brief>"` → ICP-aware mockup + scaffolded Next 16 app, then `npx impeccable detect --json <out>/app/app` exits 0 (keyless) AND a Playwright smoke passes. The mock and impeccable steps can turn CI red; the build and the smoke are soft. Run by the `acceptance` job in [.github/workflows/ci.yml](.github/workflows/ci.yml); it is GT1 in `eval/eval.mjs`.
 
 ## Optional
 
-- [.claude-plugin/plugin.json](.claude-plugin/plugin.json) and [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json): the Claude Code plugin (skills, the 2 personas, the SessionStart hook, the MCP server). `/plugin install pixel --marketplace naman10parikh/pixel`.
+- [.claude-plugin/plugin.json](.claude-plugin/plugin.json) and [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json): the Claude Code plugin (skills, the 2 personas, the SessionStart hook, the MCP server). `/plugin marketplace add naman10parikh/pixel`, then `/plugin install pixel@pixel`.
 - [hooks/hooks.json](hooks/hooks.json): the plugin's hook; [.claude/settings.json](.claude/settings.json) holds this repo's own hooks, including the blocking §0 grep-set.
 - [gemini-extension.json](gemini-extension.json): the Gemini CLI extension. `gemini extensions install https://github.com/naman10parikh/pixel`.
 - [.well-known/agent.json](.well-known/agent.json): the A2A agent card (skills incl. `mock`/`audit`).

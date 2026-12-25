@@ -23,7 +23,7 @@ const SLOP_PATTERNS = [
         // O-F6 — Inter as the font-family for everything (no serif display pairing). A real font decl.
         rule: "O-F6 inter-for-everything",
         regex: /font-family\s*:\s*['"]?Inter\b|\bfont-\[?['"]?Inter['"]?\]?/i,
-        message: "O-F6: Inter-for-everything reads AI-generated — pair a serif display (Instrument Serif) with the sans body (Poppins); the serif/sans pairing is the highest-impact anti-slop change.",
+        message: "O-F6: Inter-for-everything reads AI-generated — pair a serif display (Spectral) with the sans body (Poppins); the serif/sans pairing is the highest-impact anti-slop change.",
     },
     {
         // O-HS5 — gray placeholder boxes where an image/gradient/icon should be (bg-gray-* on an empty box).

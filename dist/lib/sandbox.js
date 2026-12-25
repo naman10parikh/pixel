@@ -82,6 +82,10 @@ function collectSource(root, max = MAX_UPLOAD_FILES) {
     walk(root);
     return files;
 }
+/** Wrap `cmd` so the marker carries its own exit code; without pipefail `$?` is the exit code of `tail`. */
+export function wrapCommand(cmd) {
+    return `set -o pipefail; ( ${cmd} ) 2>&1 | tail -8; echo "__RC__=$?"`;
+}
 /**
  * Run a command in the sandbox capturing its TRUE exit code without the SDK throwing.
  * We append `; echo __RC__=$?` so the wrapping shell always exits 0 (the SDK only throws on a
@@ -92,7 +96,7 @@ async function sh(sandbox, cmd, timeoutMs) {
     try {
         // `requestTimeoutMs: 0` disables the 60s handshake abort (long installs need it); `timeoutMs`
         // remains the real process budget. The subshell + marker makes the outer exit always 0.
-        const r = await sandbox.commands.run(`( ${cmd} ) 2>&1 | tail -8; echo "__RC__=$?"`, {
+        const r = await sandbox.commands.run(wrapCommand(cmd), {
             timeoutMs,
             requestTimeoutMs: 0,
         });

@@ -2,7 +2,7 @@
 // SCAFFOLD, NEVER FORK (O10): forking a "popular" starter inherits stale deps (precedent/old-t3
 // are 12-20mo behind Next 16 / Tailwind v4) + a generic identity. pixel emits a clean Next 16 app
 // via the official scaffolder, then wires its Tailwind v4 @theme house tokens (warm-black,
-// Instrument Serif + Poppins, one amber OKLCH accent — src/lib/tokens). The base flag selects the
+// Spectral + Poppins, one amber OKLCH accent — src/lib/tokens). The base flag selects the
 // component primitives (radix now; Base UI on the watch-list, O3). After scaffolding it does NOT
 // claim "done" on the generator's word — it writes the @theme and reports the dir to build/verify.
 //

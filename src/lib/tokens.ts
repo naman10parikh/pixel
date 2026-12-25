@@ -2,7 +2,7 @@
 // OPINIONS O8: tokens live in @theme (CSS-first), auto-exposed as CSS vars — NOT in
 // tailwind.config.js. PITFALL §2.1: the `--color-`/`--font-` prefixes are STRICT — a wrong
 // prefix means the utility silently won't generate, so every token below uses the exact
-// namespace. Values: warm-black #141312 (O-HS1, never pure black), Instrument Serif display +
+// namespace. Values: warm-black #141312 (O-HS1, never pure black), Spectral display +
 // Poppins body (O-HS2, never Inter-for-everything), and ONE non-purple OKLCH accent — warm
 // amber oklch(0.78 0.15 70) (O-HS6 one-brand-moment; O-F1 hard-override of the indigo prior),
 // matching identity/BRAND.md. `pixel scaffold` writes this into the generated app's globals.css.
@@ -28,7 +28,7 @@ export const HOUSE_THEME_CSS = `/* pixel house tokens — Tailwind v4 @theme (O8
   --color-accent-11: oklch(0.83 0.12 75);
 
   /* Type (O-HS2 / O-F6): serif display + sans body. Serif+sans is the #1 anti-slop move. */
-  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-display: "Spectral", ui-serif, Georgia, serif;
   --font-body: "Poppins", ui-sans-serif, system-ui, sans-serif;
 
   /* Motion (O-F3): sub-300ms ease-out is the ceiling for direct-manipulation feedback. */

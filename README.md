@@ -27,7 +27,7 @@ Pixel is a frontend designer-engineer for coding agents. Give it a one-line prod
 mockup written for a named user and a clean Next.js 16 app on Tailwind v4 and shadcn, checked so it does not look
 AI-made. It is for people and agents who ship web UI and want a taste gate in CI rather than another generator:
 every generated screen is an untrusted draft until it passes the gate. Its edge is that gate (`impeccable detect`
-plus a 12-dimension design audit), not the generator.
+plus a 12-dimension design audit that your agent runs), not the generator.
 
 <!-- fleet:use:start -->
 ## Use it from any coding agent
@@ -114,7 +114,8 @@ pixel design: discovery brief written → ./pixel-demo/brief.md
 It wrote three things into `./pixel-demo`: `brief.md`, the discovery brief built around the named person (the
 output calls that person the ICP, the ideal customer); `mockup/index.html`, a one-page mockup; and `app/`, a
 Next.js 16 app on Tailwind v4 and shadcn. It exits 0 only when the anti-slop gate passes. Step 2 skipped the
-optional v0 draft because no `V0_API_KEY` was set. Set `E2B_API_KEY` to run the gate inside an E2B sandbox.
+optional v0 draft because no `V0_API_KEY` was set. `pixel mock` always runs its gate on your machine.
+`pixel audit <dir> --sandbox` uses an E2B sandbox when `E2B_API_KEY` is set; without the key it checks nothing and exits 0.
 
 Every command, second:
 
@@ -136,6 +137,7 @@ git clone https://github.com/naman10parikh/pixel && cd pixel
 pnpm install && pnpm build
 node dist/cli.js --version
 node dist/cli.js mock "a fintech portfolio dashboard for Marcus, a hedge-fund PM who lives in Bloomberg Terminal" --out /tmp/pixel-demo --no-sandbox
+pnpm exec playwright install chromium   # the cockpit test needs it
 pnpm test && npm run eval
 ```
 
@@ -149,13 +151,14 @@ pnpm test && npm run eval
    first, second and third. No brief, no design.
 2. **Generate.** An optional v0 first draft, tagged untrusted. Without a key it skips straight to the scaffold.
 3. **Gate.** It writes the mockup, scaffolds a Next.js 16 app with `shadcn init` and Pixel's own design tokens (colours,
-   fonts and spacing) in Tailwind v4 `@theme`, then runs the ship gate.
+   fonts and spacing) in Tailwind v4 `@theme`, then runs the ship gate on the mockup. Run `pixel audit` on the app.
 4. **Emit.** It reports the mockup and the app, and exits non-zero if the gate failed.
 
-The ship gate always runs in the same order: impeccable (anti-slop), axe, Lighthouse CI, the 12-dimension design
-audit, manual accessibility, security, and visual proof. `pixel audit` runs it on any app. `pixel verify` adds the
-silent-failure checks: a build, a screenshot, zero hydration warnings, and a text search for outdated Next.js and
-Tailwind patterns.
+The ship gate has seven steps in a fixed order: impeccable (anti-slop), axe, Lighthouse CI, the 12-dimension design
+audit, manual accessibility, security, and visual proof. `pixel audit` runs the first on any app and lists the other
+six as skipped, for you or your agent to run. `pixel verify` adds the
+silent-failure checks: a build and a text search for outdated Next.js and Tailwind patterns. The screenshot and the
+hydration check need a running app, so it leaves them to you.
 
 Each night a loop (`.github/workflows/rsi.yml`) checks the 15 pinned package versions against npm and runs the first level of evals
 (deterministic checks that need no key). A

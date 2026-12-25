@@ -19,7 +19,7 @@ app, gated. Moat = **the taste/audit gate, not the generator**. Every generated 
 - Tokens → Tailwind v4 `@theme` (CSS-first), NOT `tailwind.config.js` (O8).
 - Scaffold via `shadcn init -t next --base radix` — **scaffold, never fork** (O10).
 - Colors: warm-black `#141312` base; ONE OKLCH accent (warm amber); never the violet-family
-  AI prior (O-F1). Type: Instrument Serif + Poppins, never Inter-for-everything (O-HS2/O-F6).
+  AI prior (O-F1). Type: Spectral + Poppins, never Inter-for-everything (O-HS2/O-F6).
 
 ## The 8-job loop (execution order)
 
@@ -37,8 +37,8 @@ app, gated. Moat = **the taste/audit gate, not the generator**. Every generated 
 7. **J7 Ship** — 7-step gate in order: impeccable → axe → lhci → 12-dim → manual-a11y →
    security → visual. WCAG 2.2 AA; CWV 2026 (LCP 2.0s / INP 200ms / CLS 0.1); never an a11y
    overlay (S16, FTC-fined).
-8. **J8 Self-improve (DSIP)** — nightly refresh-brain → re-verify-tool-matrix → eval-pyramid
-   → propose → test-gate → commit.
+8. **J8 Self-improve (DSIP)** — nightly: compare the pins with npm, run the L1 evals, propose. A
+   person decides; the loop never edits the brain, commits or merges.
 
 ## What pixel REFUSES (names the sibling owner)
 
