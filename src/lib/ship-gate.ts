@@ -9,7 +9,7 @@
 // is wired by E17 (src/lib/sandbox.ts, a separate stream) — this module only calls the hook.
 
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { run } from "./exec.js";
 import type { GateResult } from "./logger.js";
 
@@ -24,10 +24,26 @@ function impeccableTarget(dir: string): string {
   // A root app/ or pages/ beside src/ holds the real pages, so scan the whole dir rather than src/ alone.
   const rootPages = existsSync(join(dir, "app")) || existsSync(join(dir, "pages"));
   const src = rootPages ? [] : [join(dir, "src")];
-  for (const c of [join(dir, "app", "src"), ...src, dir]) {
+  for (const c of [...src, dir]) {
     if (existsSync(c)) return c;
   }
   return dir;
+}
+
+/** Name the findings in impeccable's JSON output; output that is not JSON keeps its last lines. */
+function describeFailure(dir: string, stdout: string, stderr: string): string {
+  try {
+    const parsed = JSON.parse(stdout);
+    const findings: { antipattern?: string; file?: string; line?: number }[] = Array.isArray(parsed) ? parsed : parsed.findings;
+    const named = findings.map((f) => {
+      const where = f.file ? ` ${relative(dir, f.file)}${f.line ? `:${f.line}` : ""}` : "";
+      return `${f.antipattern ?? "finding"}${where}`;
+    });
+    if (named.length > 0) return `${named.length} slop finding(s): ${[...new Set(named)].join(", ")}`.slice(0, 200);
+  } catch {
+    /* not the findings JSON (an npm error, for example), so show the raw tail below */
+  }
+  return (stdout || stderr).split("\n").slice(-3).join(" ").slice(0, 200);
 }
 
 /**
@@ -51,8 +67,8 @@ export function runShipGate(dir: string): ShipGateResult {
     steps.push({ gate: "impeccable", pass: true, detail: "0 slop violations" });
   } else {
     hardFail = true;
-    const tail = (imp.stdout || imp.stderr).split("\n").slice(-3).join(" ").slice(0, 200);
-    steps.push({ gate: "impeccable", pass: false, detail: tail || `exit ${imp.code}` });
+    const detail = describeFailure(dir, imp.stdout, imp.stderr);
+    steps.push({ gate: "impeccable", pass: false, detail: detail || `exit ${imp.code}` });
   }
 
   // ── Steps 2-3 · axe-playwright + lighthouse-ci — need a running app. ───────────────────────

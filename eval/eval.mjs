@@ -34,7 +34,7 @@
 // CI-blocking set = GT1-GT4,GT6,GT9,GT10,GT14 (the acceptance test + highest-blast silent failures
 // + the anti-slop emit). A FAIL of any of those reds the run; a SKIP never does.
 
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
@@ -77,13 +77,14 @@ function impeccableOn(target) {
 // ── build the context the tasks run against ─────────────────────────────────────────────────────
 function buildContext() {
   let mock = null;
+  let outDir = null;
   let impeccableMockup = { pass: null, detail: "no live mock — run without --no-live" };
 
   if (!NO_LIVE) {
     // GT1: a fresh, keyless `pixel mock` (V0 unset → R2 scaffold path) into a temp dir.
     const cli = join(REPO, "dist", "cli.js");
     if (existsSync(cli)) {
-      const outDir = mkdtempSync(join(tmpdir(), "pixel-eval-mock-"));
+      outDir = mkdtempSync(join(tmpdir(), "pixel-eval-mock-"));
       const env = { ...process.env };
       delete env.V0_API_KEY; // force the keyless path so the eval proves it works tokenlessly
       const m = run("node", [cli, "mock", "a fintech portfolio dashboard for Marcus, a hedge-fund PM in Bloomberg Terminal", "--out", outDir, "--no-sandbox"], { timeoutMs: 300_000, cwd: REPO });
@@ -97,7 +98,7 @@ function buildContext() {
     }
   }
 
-  return { good: GOOD, bad: BAD, mock, impeccableMockup };
+  return { good: GOOD, bad: BAD, mock, outDir, impeccableMockup };
 }
 
 // ── run ───────────────────────────────────────────────────────────────────────────────────────
@@ -122,12 +123,14 @@ function main() {
   // the gate: any CI-BLOCKING task that FAILED (pass===false) fails the run. A SKIP never fails.
   const blockingFails = results.filter((r) => r.ciBlock && r.pass === false);
   const exit = blockingFails.length > 0 ? 1 : 0;
+  // The live mock installs a whole app, about 586 MB. Keep it only after a failure, to look at.
+  if (ctx.outDir && fail === 0) rmSync(ctx.outDir, { recursive: true, force: true });
 
   if (JSON_OUT) {
     process.stdout.write(JSON.stringify({ total: results.length, pass, fail, skip, blockingFails: blockingFails.map((r) => r.id), exit, results }, null, 2) + "\n");
   } else {
     process.stdout.write("pixel eval — golden-task pyramid (GT1–GT15, Hamel L1/L2/L3)\n");
-    process.stdout.write(`fixtures: ${GOOD}${ctx.mock ? `  ·  live mock: ${ctx.mock}` : "  ·  (no live mock — --no-live)"}\n\n`);
+    process.stdout.write(`fixtures: ${GOOD}${ctx.mock ? `  ·  live mock: ${fail === 0 ? "passed and removed" : ctx.mock}` : "  ·  (no live mock — --no-live)"}\n\n`);
     for (const r of results) {
       const mark = r.pass === true ? "PASS" : r.pass === false ? "FAIL" : "SKIP";
       const block = r.ciBlock ? " [CI-BLOCK]" : "";

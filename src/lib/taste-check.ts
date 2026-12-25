@@ -39,27 +39,50 @@ interface SlopPattern {
 const SLOP_PATTERNS: readonly SlopPattern[] = [
   {
     // O-F1 — the violet/indigo brand prior (Tailwind's old default-feeling palette). Match a real
-    // utility class or token, not the word in prose. bg-/text-/from-/to-/border- + violet|indigo.
+    // utility class or token, not the word in prose. bg-/text-/from-/to-/border- + violet|indigo|purple.
     rule: "O-F1 violet-prior",
-    regex: /\b(?:bg|text|from|to|via|border|ring|fill|stroke)-(?:violet|indigo)-\d{2,3}\b|#6b21a8|#581c87|#8b5cf6/i,
+    regex: /\b(?:bg|text|from|to|via|border|ring|fill|stroke)-(?:violet|indigo|purple)-\d{2,3}\b|#6b21a8|#581c87|#8b5cf6/i,
     message:
       "O-F1: the violet/indigo prior is the #1 AI-slop tell (Wathan publicly apologized for seeding it) — use warm-black #141312 + ONE non-purple OKLCH accent.",
   },
   {
     // O-F6 — Inter as the font-family for everything (no serif display pairing). A real font decl.
     rule: "O-F6 inter-for-everything",
-    regex: /font-family\s*:\s*['"]?Inter\b|\bfont-\[?['"]?Inter['"]?\]?/i,
+    regex: /font-?family\s*[:=]\s*['"`\\]*Inter\b|\bfont-\[?['"]?Inter['"]?\]?|\bimport\s*\{[^}]*\bInter\b[^}]*\}\s*from\s*['"]next\/font\/google['"]/i,
     message:
       "O-F6: Inter-for-everything reads AI-generated — pair a serif display (Spectral) with the sans body (Poppins); the serif/sans pairing is the highest-impact anti-slop change.",
   },
   {
     // O-HS5 — gray placeholder boxes where an image/gradient/icon should be (bg-gray-* on an empty box).
+    // Not a filled surface, a hover: state, a 1px divider, or a box whose content comes in through props.
     rule: "O-HS5 gray-placeholder",
-    regex: /\b(?:bg)-(?:gray|zinc|slate|neutral)-(?:[12]00|300)\b/,
+    regex: /<(div|figure|section|aside)\b(?!(?:=>|[^>])*?(?:\b[hw]-px\b|\{\s*\.\.\.|dangerouslySetInnerHTML))(?:=>|[^>])*?(?<![\w:-])bg-(?:gray|zinc|slate|neutral)-[123]00\b(?:=>|[^>])*?(?:\/>|>(?:\s|<!--(?:(?!-->)[\s\S])*-->|\{\s*\/\*(?:(?!\*\/)[\s\S])*\*\/\s*\})*<\/\1>)/,
     message:
       "O-HS5: light-gray placeholder boxes are a slop tell — use a gradient or an icon, never a gray box where content goes.",
   },
 ];
+
+// One tag: closing slash, name, attributes (quoted strings and {...} values kept whole), self-closing slash.
+const TAG = /<(\/?)([A-Za-z][\w.:-]*)((?:"[^"]*"|'[^']*'|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|[^"'{}<>])*?)(\/?)>/g;
+// Controls are not cards, and void elements hold no children.
+const NOT_A_CARD = /^(?:button|select|textarea|input|img|br|hr|link|meta|source)$/i;
+
+/** Is a rounded+shadowed element inside another one? Siblings do not count. */
+function hasNestedCard(code: string): boolean {
+  const open: { name: string; card: boolean }[] = [];
+  for (const [, closing, name, attrs, selfClosing] of code.matchAll(TAG)) {
+    if (NOT_A_CARD.test(name)) continue;
+    if (closing) {
+      const at = open.findLastIndex((t) => t.name === name);
+      if (at >= 0) open.length = at;
+      continue;
+    }
+    const card = /\brounded-(?:lg|xl|2xl|3xl)\b/.test(attrs) && /\bshadow\b(?!-none)/.test(attrs);
+    if (card && open.some((t) => t.card)) return true;
+    if (!selfClosing) open.push({ name, card });
+  }
+  return false;
+}
 
 /** Run the snippet taste-check: §0 grep-set (reused) + the OPINIONS slop-tells. */
 export function tasteCheck(code: string): TasteCheckResult {
@@ -68,12 +91,9 @@ export function tasteCheck(code: string): TasteCheckResult {
     if (p.regex.test(code)) slop_tells.push({ rule: p.rule, message: p.message });
   }
 
-  // O-HS4 — cards-in-cards (a rounded/shadowed card nested directly inside another). Heuristic:
-  // a snippet carrying ≥2 `rounded-*` AND ≥2 `shadow` AND a nested `border rounded` is a likely
-  // card-in-card. Kept conservative (advisory) — it suggests, it does not hard-fail on its own.
-  const cardish = (code.match(/\brounded-(?:lg|xl|2xl|3xl)\b/g) ?? []).length;
-  const shadows = (code.match(/\bshadow(?:-\w+)?\b/g) ?? []).length;
-  if (cardish >= 2 && shadows >= 2) {
+  // O-HS4 — cards-in-cards: a rounded+shadowed element inside another one. A row of sibling cards
+  // is fine. A hit is listed like any other rule.
+  if (hasNestedCard(code)) {
     slop_tells.push({
       rule: "O-HS4 cards-in-cards",
       message:

@@ -205,7 +205,8 @@ const TOOLS: ToolDef[] = [
     },
     run: async (a) => {
       const r = brainSearch(str(a, "query"));
-      return { text: JSON.stringify(r, null, 2), isError: r.hits.length === 0 };
+      // A note means the search could not run. No hits without a note is a real, empty answer.
+      return { text: JSON.stringify(r, null, 2), isError: r.note !== undefined };
     },
   },
 ];
@@ -250,7 +251,11 @@ async function handle(req: RpcRequest): Promise<void> {
         replyError(req.id, -32602, `unknown tool: ${name}`);
         return;
       }
-      const { text, isError } = await tool.run(args);
+      // A tool that throws must still answer: an unhandled rejection would end the server.
+      const { text, isError } = await tool.run(args).catch((err: unknown) => ({
+        text: `[pixel-mcp] ${name} threw: ${err instanceof Error ? err.message : String(err)}`,
+        isError: true,
+      }));
       reply(req.id, { content: [{ type: "text", text }], isError });
       return;
     }
@@ -280,6 +285,11 @@ function main(): void {
       } catch {
         // A malformed line must not crash the server — fail-open, skip it.
         process.stderr.write(`[pixel-mcp] dropped non-JSON line\n`);
+        continue;
+      }
+      if (req === null) {
+        // `null` is valid JSON but not a request, and reading its method would throw.
+        process.stderr.write(`[pixel-mcp] dropped null line\n`);
         continue;
       }
       // captureCore patches the one shared console, so tool calls run one at a time.
