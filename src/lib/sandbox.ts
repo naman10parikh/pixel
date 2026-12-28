@@ -28,6 +28,7 @@
 // ourselves (no dotenv dep — surgical) only for the key we need, and only if it's not already in
 // process.env. The value is never logged.
 
+import { isUtf8 } from "node:buffer";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import type { GateResult } from "./logger.js";
@@ -42,9 +43,13 @@ export interface SandboxAuditResult {
 const HEAP_CAP_MB = 400;
 /** Cap the source upload so a runaway tree can't stall the boot path. */
 const MAX_UPLOAD_FILES = 600;
-/** Images, fonts and wasm a build can import. They are uploaded as bytes, up to this total size. */
-const ASSET = /\.(png|jpg|jpeg|gif|ico|bmp|webp|avif|woff2?|ttf|otf|wasm)$/i;
+/** Images, fonts, wasm and vendored packages a build can need. They are uploaded as bytes, up to this total size. */
+const ASSET = /\.(png|jpg|jpeg|gif|ico|bmp|webp|avif|woff2?|ttf|otf|wasm|tgz)$/i;
 const MAX_ASSET_BYTES = 10 * 1024 * 1024;
+/** Env files, logins and private keys, also under the names an editor or a copy gives them (.env~, .env copy). */
+const SECRET_NAME = /^\.(env|npmrc|netrc|yarnrc|git-credentials)|^(_netrc|credentials\.json)|\.(env|pem|key|p12|pfx)$/i;
+/** A private key inside a file of any name: id_rsa, a .p8, a .pem backup, a service account's JSON. Not code that only names the header. */
+const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY[A-Z ]*-----[\s\S]{0,200}?[A-Za-z0-9+/]{60}/;
 
 /** Read E2B_API_KEY from process.env, falling back to a minimal parse of the gitignored .env. */
 function readE2BKey(repoRoot: string): string | undefined {
@@ -81,7 +86,7 @@ export function collectSource(root: string, max = MAX_UPLOAD_FILES): { path: str
     for (const name of names) {
       if (SKIP.has(name) || (isPackage && OUTPUT.has(name))) continue;
       // Secrets stay on the host: the sandbox runs untrusted code that could read them.
-      if (/^\.env(rc)?(\.|$)|^\.(npmrc|netrc|yarnrc\.yml)$|\.(pem|key)$/i.test(name)) continue;
+      if (SECRET_NAME.test(name)) continue;
       const p = join(d, name);
       const s = lstatSync(p);
       // Never follow a symlink: an untrusted app could point one at a host file outside `root`.
@@ -93,8 +98,12 @@ export function collectSource(root: string, max = MAX_UPLOAD_FILES): { path: str
         if (assetBytes + s.size > MAX_ASSET_BYTES) continue;
         assetBytes += s.size;
         files.push({ path: relative(root, p), data: new Uint8Array(readFileSync(p)).buffer });
-      } else if (s.size < 512 * 1024) {
-        files.push({ path: relative(root, p), data: readFileSync(p, "utf8") });
+      } else if (s.size <= MAX_ASSET_BYTES) {
+        const bytes = readFileSync(p);
+        const text = isUtf8(bytes) ? bytes.toString("utf8") : null;
+        // Large text is part of the app (a lockfile, a data file). Large audio, archives and databases are not its source.
+        if (text === null ? s.size >= 512 * 1024 : PRIVATE_KEY.test(text)) continue;
+        files.push({ path: relative(root, p), data: text ?? new Uint8Array(bytes).buffer });
         sources++;
       }
       if (sources >= max) return;
@@ -206,7 +215,7 @@ export async function auditInSandbox(dir: string): Promise<SandboxAuditResult> {
     // ── upload the app source into /home/user/app ─────────────────────────────────────────────
     const root = sourceRoot(target);
     const files = collectSource(root, MAX_UPLOAD_FILES + 1).map((f) => ({ path: join("/home/user/app", f.path), data: f.data }));
-    const sourceCount = files.filter((f) => typeof f.data === "string").length;
+    const sourceCount = files.filter((f) => !ASSET.test(f.path)).length;
     if (sourceCount > MAX_UPLOAD_FILES) {
       // A cut upload would gate only part of the app, so it must not pass.
       steps.push({ gate: "sandbox-upload", pass: false, detail: `more than ${MAX_UPLOAD_FILES} source files, so the whole app cannot be checked` });
@@ -260,8 +269,8 @@ export async function auditInSandbox(dir: string): Promise<SandboxAuditResult> {
     const clean = imp.rc === 0 || imp.tail.trim() === "[]" || /"violations"\s*:\s*\[\s*\]/.test(imp.tail);
     steps.push({ gate: "sandbox-impeccable", pass: clean, detail: clean ? "0 slop violations (in-sandbox)" : explainRc(imp.rc, "impeccable", imp.tail) });
 
-    // rc = 0 only when the whole in-envelope gate is green; otherwise a meaningful non-zero.
-    const rc = installOk && buildOk && clean ? 0 : 1;
+    // rc = 0 only when no step failed, the setup included: the exit code is the gate.
+    const rc = steps.some((s) => s.pass === false) ? 1 : 0;
     return { steps, coldStartMs, rc };
   } catch (err) {
     steps.push({ gate: "sandbox", pass: null, detail: `sandbox boot/transport error (network?) — ${err instanceof Error ? err.message : String(err)}` });

@@ -227,6 +227,7 @@ function replyError(id: number | string | null | undefined, code: number, messag
 }
 
 async function handle(req: RpcRequest): Promise<void> {
+  if (req.id === undefined) return; // a notification gets no answer, and no tool runs for it
   switch (req.method) {
     case "initialize":
       reply(req.id, {
@@ -235,8 +236,6 @@ async function handle(req: RpcRequest): Promise<void> {
         serverInfo: { name: "pixel-mcp", version: "0.1.0" },
       });
       return;
-    case "notifications/initialized":
-      return; // notification — no response
     case "tools/list":
       reply(
         req.id,
@@ -263,42 +262,48 @@ async function handle(req: RpcRequest): Promise<void> {
       reply(req.id, {});
       return;
     default:
-      if (req.id === undefined) return; // any other notification, no response
       replyError(req.id, -32601, `method not found: ${req.method}`);
   }
+}
+
+/** Is this a request or a notification? `null`, a number, a list or an object without a method is neither. */
+function isRequest(msg: unknown): msg is RpcRequest {
+  return typeof msg === "object" && msg !== null && "method" in msg && typeof msg.method === "string";
 }
 
 function main(): void {
   let buf = "";
   let queue: Promise<void> = Promise.resolve();
+  const take = (raw: string): void => {
+    const line = raw.trim();
+    if (!line) return;
+    let msg: unknown;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      // A malformed line must not crash the server. Its id is unknown, so the standard error goes out under null.
+      return replyError(null, -32700, "parse error: the line is not JSON");
+    }
+    if (!isRequest(msg)) return replyError(null, -32600, "invalid request: a method name is required");
+    const req = msg;
+    // captureCore patches the one shared console, so tool calls run one at a time.
+    if (req.method === "tools/call") queue = queue.then(() => handle(req));
+    else void handle(req);
+  };
   process.stdin.setEncoding("utf8");
   process.stdin.on("data", (chunk: string) => {
     buf += chunk;
     let nl: number;
     while ((nl = buf.indexOf("\n")) >= 0) {
-      const line = buf.slice(0, nl).trim();
+      take(buf.slice(0, nl));
       buf = buf.slice(nl + 1);
-      if (!line) continue;
-      let req: RpcRequest;
-      try {
-        req = JSON.parse(line) as RpcRequest;
-      } catch {
-        // A malformed line must not crash the server — fail-open, skip it.
-        process.stderr.write(`[pixel-mcp] dropped non-JSON line\n`);
-        continue;
-      }
-      if (req === null) {
-        // `null` is valid JSON but not a request, and reading its method would throw.
-        process.stderr.write(`[pixel-mcp] dropped null line\n`);
-        continue;
-      }
-      // captureCore patches the one shared console, so tool calls run one at a time.
-      if (req.method === "tools/call") queue = queue.then(() => handle(req));
-      else void handle(req);
     }
   });
-  // Finish the queued calls before leaving, so their replies are not lost.
-  process.stdin.on("end", () => void queue.then(() => process.exit(0)));
+  process.stdin.on("end", () => {
+    take(buf); // the last request may come without a newline
+    // Leave once the queued calls have answered and stdout has taken every reply. Exiting at once cuts a long one short.
+    void queue.then(() => process.stdout.write("", () => process.exit(0)));
+  });
   process.stderr.write("[pixel-mcp] ready (stdio) — tools/list to enumerate the 8 verbs\n");
 }
 

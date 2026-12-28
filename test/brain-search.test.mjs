@@ -27,6 +27,10 @@ test("a brain file with spaces in its name is its own hit, and no snippet holds 
         ["brain/MOC - pixel.md", "zebra hub"],
       ],
     );
+    // A line break or a tab between the words must not lose the ones after it.
+    for (const query of ["nothing\nzebra", "nothing\tzebra", "\nzebra"]) {
+      assert.equal(brainSearch(query).hits.length, 2, JSON.stringify(query));
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

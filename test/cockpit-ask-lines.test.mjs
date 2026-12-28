@@ -41,6 +41,7 @@ test("a word on the second line of an Ask prompt is searched", { timeout: 30_000
     });
     const body = await res.json();
     assert.deepEqual(body.citations.map((c) => c.file), ["brain/SCROLL.md"]);
+    assert.doesNotMatch(body.citations[0].snippet, /Found \d+ matching files/, "the script's footer is not part of the note");
   } finally {
     child.kill("SIGKILL");
     rmSync(repo, { recursive: true, force: true });
