@@ -68,7 +68,9 @@ export function brainSearch(query: string, limit = 5): BrainSearchResult {
   if (!existsSync(SCRIPT)) {
     return { query, hits: [], note: `search script not found at ${SCRIPT}` };
   }
-  const res = run("bash", [SCRIPT, query], { timeoutMs: 30_000 });
+  // The script reads one line and runs grep for every word, so send one line of at most 32 words.
+  const line = query.trim().split(/\s+/).slice(0, 32).join(" ");
+  const res = run("bash", [SCRIPT, line], { timeoutMs: 30_000 });
   if (!res.found) {
     return { query, hits: [], note: "bash not available to run the brain search script" };
   }

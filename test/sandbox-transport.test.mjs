@@ -57,6 +57,12 @@ test("a build that uses up its time stays a failure", async () => {
   }
 });
 
+test("a failed setup step fails the audit, even when the rest passes", async () => {
+  const r = await auditWith((cmd) => (cmd.includes("corepack") ? "corepack: command not found\n__RC__=127\n" : undefined));
+  assert.equal(r.steps.find((s) => s.gate === "sandbox-setup").pass, false);
+  assert.equal(r.rc, 1);
+});
+
 test("a dropped connection does not hide an earlier failure", async () => {
   const r = await auditWith((cmd) => {
     if (cmd.includes("pnpm install")) return "ERR\n__RC__=1\n";

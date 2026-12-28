@@ -24,3 +24,19 @@ test("collectSource uploads wasm and bmp files byte for byte, and text stays a s
     rmSync(app, { recursive: true, force: true });
   }
 });
+
+test("collectSource keeps a large lockfile, a vendored package and a binary of an unknown type", () => {
+  const app = mkdtempSync(join(tmpdir(), "pixel-large-"));
+  try {
+    const files = {
+      "pnpm-lock.yaml": Buffer.from("lockfileVersion: '9.0'\n".repeat(30_000)), // about 700 KB
+      "xlsx-0.20.3.tgz": Buffer.alloc(2 ** 20, 0x8b),
+      "scene.glb": Buffer.from([0x67, 0x6c, 0x54, 0x46, 0xff, 0xfe, 0x80]),
+    };
+    for (const [name, data] of Object.entries(files)) writeFileSync(join(app, name), data);
+    const got = new Map(collectSource(app).map((f) => [f.path, Buffer.from(f.data)]));
+    for (const [name, data] of Object.entries(files)) assert.ok(got.get(name)?.equals(data), name);
+  } finally {
+    rmSync(app, { recursive: true, force: true });
+  }
+});

@@ -176,7 +176,7 @@ function parseBrainHits(stdout) {
     if (m) {
       flush();
       cur = { file: m[1], score: Number(m[2]), buf: [] };
-    } else if (cur) cur.buf.push(ln);
+    } else if (cur && ln.startsWith("    ")) cur.buf.push(ln); // the script's closing "Found N" line is not indented
   }
   flush();
   return hits;
