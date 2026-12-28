@@ -98,6 +98,22 @@ function sendText(res, status, type, body) {
   res.end(body);
 }
 
+// ── who may ask ───────────────────────────────────────────────────────────────────────────────
+// 127.0.0.1 keeps other computers out, but not the websites open in the same browser. One can point its own name at
+// 127.0.0.1 (its requests keep that name as Host) or send a request here (the browser adds Origin and
+// Sec-Fetch-Site). So the Host must name this Mac, and only the cockpit's own page may use the API. curl, scripts
+// and agents send neither header and still work.
+const OWN_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
+
+/** Why a request is refused, or null. A plain GET of the page itself may come from a link anywhere. */
+function refusal(req, path) {
+  const { host = "", origin, "sec-fetch-site": site = "none" } = req.headers;
+  if (!OWN_HOST.test(host)) return "unknown host";
+  if ((req.method === "GET" || req.method === "HEAD") && !path.startsWith("/api/")) return null;
+  const own = (origin === undefined || origin === `http://${host}`) && (site === "same-origin" || site === "none");
+  return own ? null : "request from another site";
+}
+
 /** Read & parse logs/runs.jsonl into records (skips half-written lines; [] if absent). */
 function readRuns() {
   if (!existsSync(RUNS_LOG)) return [];
@@ -341,6 +357,8 @@ const server = createServer((req, res) => {
   }
   const path = parsed.pathname;
   const q = parsed.searchParams;
+  const refused = refusal(req, path);
+  if (refused) return sendJson(res, 403, { error: refused });
 
   try {
     // ── JSON API ──────────────────────────────────────────────────────────────────────────────
@@ -378,6 +396,9 @@ const server = createServer((req, res) => {
           .map((r) => r.mockup_path),
       );
       if (!known.has(want) || !existsSync(want)) return sendText(res, 404, "text/plain", "mockup not found");
+      // A mockup is a draft from outside: the sandbox shows it, but runs no script, form or pop-up of it. It keeps this
+      // server's address, or a reload of its tab would count as another site.
+      res.setHeader("content-security-policy", "sandbox allow-same-origin");
       return sendText(res, 200, MIME[".html"], readFileSync(want));
     }
 

@@ -40,7 +40,8 @@ function esc(s) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 const stage = () => document.getElementById("stage");
 function setStage(html) {
@@ -53,7 +54,9 @@ function chip(pass) {
 }
 
 // ── a minimal, safe markdown renderer (headings, code, lists, bold, links) ──────────────────────
-// Deliberately tiny — the brain notes are our own trusted content; this avoids a marked.js CDN.
+// Deliberately tiny — this avoids a marked.js CDN. A note can hold text from anywhere, so every line is escaped
+// before a rule reads it, and a link opens only a web or mail address or a path of this page.
+const SAFE_LINK = /^(?:https?:\/\/|mailto:|[/#])/i;
 function md(src) {
   const lines = String(src).split("\n");
   let out = "";
@@ -70,7 +73,10 @@ function md(src) {
       .replace(/`([^`]+)`/g, "<code>$1</code>")
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/\[\[([^\]]+)\]\]/g, '<a href="#" class="wikilink" data-link="$1">$1</a>')
-      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+      // after esc() a quote or a < comes only from a tag written above, and a link must not begin or end inside one
+      .replace(/\[([^\]"]+)\]\(([^)"<>]+)\)/g, (text, label, href) =>
+        SAFE_LINK.test(href) ? `<a href="${href}" target="_blank" rel="noopener">${label}</a>` : text,
+      );
   for (const raw of lines) {
     if (/^```/.test(raw)) {
       if (inCode) {
@@ -198,7 +204,7 @@ async function renderBrain() {
         res.hits
           .map(
             (h) =>
-              `<div class="hit"><div class="hit-head"><span class="hit-file" data-open="${esc(h.file)}" style="cursor:pointer">${esc(h.file)}</span><span class="hit-score">score ${h.score}</span></div><div class="hit-snip">${esc(h.snippet)}</div></div>`,
+              `<div class="hit"><div class="hit-head"><span class="hit-file" data-open="${esc(h.file)}" style="cursor:pointer">${esc(h.file)}</span><span class="hit-score">score ${esc(h.score)}</span></div><div class="hit-snip">${esc(h.snippet)}</div></div>`,
           )
           .join("") +
         `</div>`;
@@ -224,7 +230,7 @@ async function renderBrainList() {
         (f) =>
           `<div class="panel ${f.core ? "wide" : "narrow"}">` +
           `<h3 data-open="${esc(f.file)}" style="cursor:pointer">${esc(f.title)} ${f.core ? '<span class="chip ok" style="vertical-align:middle">core</span>' : ""}</h3>` +
-          `<p>${esc(f.summary || "(no summary)").slice(0, 220)}</p>` +
+          `<p>${esc((f.summary || "(no summary)").slice(0, 220))}</p>` +
           `<p class="muted" style="margin-top:8px;font-size:.78rem">${(f.bytes / 1024).toFixed(1)} KB &middot; ${f.links.length} wikilinks</p>` +
           `</div>`,
       )
@@ -331,7 +337,7 @@ async function renderRuns() {
       })
       .join("");
     body.innerHTML =
-      `<p class="muted" style="margin-bottom:12px">${data.total} total runs &middot; showing the last ${data.rows.length}</p>` +
+      `<p class="muted" style="margin-bottom:12px">${esc(data.total)} total runs &middot; showing the last ${data.rows.length}</p>` +
       `<table><thead><tr><th>time</th><th>cmd</th><th>model</th><th>dur</th><th>gates</th><th>exit</th></tr></thead><tbody>${rows}</tbody></table>`;
   } catch (e) {
     body.innerHTML = `<p class="muted">could not load runs: ${esc(e.message)}</p>`;
@@ -357,10 +363,10 @@ async function renderEvals() {
     const acc = data.exit === 0 ? '<span class="chip ok">&#10003; green</span>' : '<span class="chip fail">&#10007; red</span>';
     sum.innerHTML =
       `<div class="bento" style="margin-bottom:24px">` +
-      `<div class="panel narrow"><div class="stat" style="text-align:left"><div class="v">${data.total}</div><div class="k">tasks</div></div></div>` +
-      `<div class="panel narrow"><div class="stat" style="text-align:left"><div class="v" style="color:var(--ok)">${data.pass}</div><div class="k">pass</div></div></div>` +
-      `<div class="panel narrow"><div class="stat" style="text-align:left"><div class="v" style="color:${data.fail ? "var(--err)" : "var(--text-lo)"}">${data.fail}</div><div class="k">fail</div></div></div>` +
-      `<div class="panel narrow"><div class="stat" style="text-align:left"><div class="v" style="color:var(--warn)">${data.skip}</div><div class="k">skip</div></div></div>` +
+      `<div class="panel narrow"><div class="stat" style="text-align:left"><div class="v">${esc(data.total)}</div><div class="k">tasks</div></div></div>` +
+      `<div class="panel narrow"><div class="stat" style="text-align:left"><div class="v" style="color:var(--ok)">${esc(data.pass)}</div><div class="k">pass</div></div></div>` +
+      `<div class="panel narrow"><div class="stat" style="text-align:left"><div class="v" style="color:${data.fail ? "var(--err)" : "var(--text-lo)"}">${esc(data.fail)}</div><div class="k">fail</div></div></div>` +
+      `<div class="panel narrow"><div class="stat" style="text-align:left"><div class="v" style="color:var(--warn)">${esc(data.skip)}</div><div class="k">skip</div></div></div>` +
       `<div class="panel wide"><h3>Acceptance gate ${acc}</h3><p class="muted">${data.blockingFails && data.blockingFails.length ? "blocking fails: " + esc(data.blockingFails.join(", ")) : "no CI-blocking golden task failed"}</p></div>` +
       `</div>`;
     body.innerHTML =
@@ -417,7 +423,7 @@ async function renderAsk() {
           res.citations
             .map(
               (c) =>
-                `<div class="hit"><div class="hit-head"><span class="hit-file">${esc(c.file)}</span><span class="hit-score">score ${c.score}</span></div><div class="hit-snip">${esc(c.snippet)}</div></div>`,
+                `<div class="hit"><div class="hit-head"><span class="hit-file">${esc(c.file)}</span><span class="hit-score">score ${esc(c.score)}</span></div><div class="hit-snip">${esc(c.snippet)}</div></div>`,
             )
             .join("") +
           `</div>`;
