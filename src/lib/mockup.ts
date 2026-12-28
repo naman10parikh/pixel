@@ -88,7 +88,7 @@ export function extractIcpFacts(brief: string): IcpFacts {
 
 /** A short, safe HTML-escaped echo of the brief for the mockup's context line. */
 function esc(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 /**

@@ -67,7 +67,7 @@ export function extractIcpFacts(brief) {
 }
 /** A short, safe HTML-escaped echo of the brief for the mockup's context line. */
 function esc(s) {
-    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 /**
  * Build the ICP-aware mockup page. Self-contained HTML (inline CSS using the house tokens) so it
