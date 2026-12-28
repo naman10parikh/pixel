@@ -8,7 +8,7 @@
 // dependency of the CLI skeleton (Karpathy: no deps beyond what's needed). Logs the run.
 
 import chalk from "chalk";
-import { accessSync, constants, mkdirSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { logRun, startTimer } from "../lib/logger.js";
 import type { GateResult } from "../lib/logger.js";
@@ -71,7 +71,9 @@ export async function runGenerate(
       return 1;
     }
 
-    console.log(chalk.dim(`  calling v0 (${opts.model}) …`));
+    // chats.create gets no model, so nothing may say that the asked one was used.
+    if (opts.model !== "v0-1.5-md") console.error(chalk.yellow(`pixel generate: --model ${opts.model} is not sent to v0 yet, so v0 picks the model.`));
+    console.log(chalk.dim("  calling v0 …"));
     const result = await client.chats.create({
       message: prompt,
       system:
@@ -79,18 +81,24 @@ export async function runGenerate(
     });
 
     draftPath = join(out, "v0-draft.json");
-    writeFileSync(draftPath, JSON.stringify({ tag: DRAFT_TAG, prompt, model: opts.model, result }, null, 2), "utf8");
+    // An earlier draft was paid for, so it is kept under a new name.
+    if (existsSync(draftPath)) {
+      const kept = join(out, `v0-draft.previous-${Date.now()}.json`);
+      renameSync(draftPath, kept);
+      console.log(chalk.yellow("pixel generate: the earlier draft was kept →"), kept);
+    }
+    writeFileSync(draftPath, JSON.stringify({ tag: DRAFT_TAG, prompt, model: null, model_asked: opts.model, result }, null, 2), "utf8");
 
     console.log(chalk.green("pixel generate: draft written →"), draftPath);
     console.log(chalk.yellow(`  ⚠ ${DRAFT_TAG}`));
     gates.push({ gate: "v0-generate", pass: true, detail: "draft emitted (UNTRUSTED)" });
-    logRun({ cmd: "generate", model: opts.model, duration_ms: elapsed(), tool_calls: 1, gate_results: gates, exit: 0, out: draftPath });
+    logRun({ cmd: "generate", model: null, duration_ms: elapsed(), tool_calls: 1, gate_results: gates, exit: 0, model_asked: opts.model, out: draftPath });
     return 0;
   } catch (err) {
     // Network/SDK failure → R2 fallback, not a hard error (v0 is an accelerant).
     console.error(chalk.yellow("pixel generate: v0 call failed — falling back to scaffold-only (R2)."), chalk.dim(err instanceof Error ? err.message : String(err)));
     gates.push({ gate: "v0-generate", pass: null, detail: "v0 unreachable — R2 fallback" });
-    logRun({ cmd: "generate", model: opts.model, duration_ms: elapsed(), tool_calls: 1, gate_results: gates, exit: 0, skipped: "v0-unreachable" });
+    logRun({ cmd: "generate", model: null, duration_ms: elapsed(), tool_calls: 1, gate_results: gates, exit: 0, skipped: "v0-unreachable" });
     return 0;
   }
 }

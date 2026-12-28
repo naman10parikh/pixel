@@ -4,8 +4,11 @@ export interface SandboxAuditResult {
     readonly coldStartMs: number;
     readonly rc: number;
 }
-/** Collect uploadable files under `root`, skipping heavy/derived dirs. `max` counts source files, not images, fonts or wasm. */
-export declare function collectSource(root: string, max?: number): {
+/**
+ * Collect uploadable files under `root`, skipping heavy/derived dirs. `max` counts source files, not images, fonts or wasm.
+ * Files that stay behind for their size or type are added to `leftOut`, so the audit can name them.
+ */
+export declare function collectSource(root: string, max?: number, leftOut?: string[]): {
     path: string;
     data: string | ArrayBuffer;
 }[];

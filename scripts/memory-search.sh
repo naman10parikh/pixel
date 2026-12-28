@@ -118,21 +118,18 @@ recency_weight() {
   fi
 }
 
-# Score a file: count matching term occurrences (BM25-like term frequency)
-score_file() {
-  local file="$1"
-  local total_hits=0
-
+# Count the lines that hold each term, for every file at once (BM25-like term frequency).
+# One grep for each term: one for each term and file made a long question take longer than its time limit.
+TF=()
+score_files() {
+  local term hits i
   for term in "${TERMS[@]}"; do
-    # Case-insensitive match count
-    local hits
-    hits=$(grep -ciF -- "$term" "$file" 2>/dev/null | tr -d '[:space:]' || true)
-    hits=${hits:-0}
-    [ -z "$hits" ] && hits=0
-    total_hits=$((total_hits + hits))
+    i=0
+    while IFS= read -r hits; do
+      TF[i]=$((${TF[i]:-0} + hits))
+      i=$((i + 1))
+    done < <(grep -chiF -- "$term" "${FILES[@]}" 2>/dev/null)
   done
-
-  echo "$total_hits"
 }
 
 # Extract context around the best match in a file
@@ -143,6 +140,7 @@ extract_context() {
   # Find the line with the most query terms
   local best_line=0
   local best_score=0
+  shopt -s nocasematch # for the [[ ]] below; this function runs in a subshell
 
   while IFS= read -r line_data; do
     local line_num="${line_data%%:*}"
@@ -150,7 +148,7 @@ extract_context() {
     local line_score=0
 
     for term in "${TERMS[@]}"; do
-      if echo "$line_content" | grep -qiF -- "$term" 2>/dev/null; then
+      if [[ "$line_content" == *"$term"* ]]; then
         line_score=$((line_score + 1))
       fi
     done
@@ -174,12 +172,14 @@ FILES=()
 
 # The six Wave-R brain files + the MOC + any ORG_* context notes.
 for f in "$BRAIN_DIR"/*.md; do
-  [ -f "$f" ] && FILES+=("$f")
+  [ -f "$f" ] && [ -r "$f" ] && FILES+=("$f")
 done
 
 # Score each file
-for file in "${FILES[@]}"; do
-  tf_score=$(score_file "$file")
+score_files
+for n in "${!FILES[@]}"; do
+  file="${FILES[n]}"
+  tf_score=${TF[n]:-0}
   [ "$tf_score" -eq 0 ] && continue
 
   src_weight=$(weight_for_source "$file")
