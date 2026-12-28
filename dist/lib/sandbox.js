@@ -63,8 +63,11 @@ function sourceRoot(dir) {
     }
     return dir;
 }
-/** Collect uploadable files under `root`, skipping heavy/derived dirs. `max` counts source files, not images, fonts or wasm. */
-export function collectSource(root, max = MAX_UPLOAD_FILES) {
+/**
+ * Collect uploadable files under `root`, skipping heavy/derived dirs. `max` counts source files, not images, fonts or wasm.
+ * Files that stay behind for their size or type are added to `leftOut`, so the audit can name them.
+ */
+export function collectSource(root, max = MAX_UPLOAD_FILES, leftOut = []) {
     const SKIP = new Set(["node_modules", ".git", ".next", ".turbo"]);
     // Tool output only at the root or beside a package.json; deeper down it can be a real route (app/coverage).
     const OUTPUT = new Set(["dist", "coverage"]);
@@ -90,11 +93,13 @@ export function collectSource(root, max = MAX_UPLOAD_FILES) {
             if (s.isDirectory())
                 walk(p);
             else if (/\.(mp4|pdf)$/i.test(name))
-                continue;
+                leftOut.push(relative(root, p));
             else if (ASSET.test(name)) {
                 // A static import or a local font needs the real bytes, or the build fails.
-                if (assetBytes + s.size > MAX_ASSET_BYTES)
+                if (assetBytes + s.size > MAX_ASSET_BYTES) {
+                    leftOut.push(relative(root, p));
                     continue;
+                }
                 assetBytes += s.size;
                 files.push({ path: relative(root, p), data: new Uint8Array(readFileSync(p)).buffer });
             }
@@ -102,17 +107,30 @@ export function collectSource(root, max = MAX_UPLOAD_FILES) {
                 const bytes = readFileSync(p);
                 const text = isUtf8(bytes) ? bytes.toString("utf8") : null;
                 // Large text is part of the app (a lockfile, a data file). Large audio, archives and databases are not its source.
-                if (text === null ? s.size >= 512 * 1024 : PRIVATE_KEY.test(text))
+                if (text === null && s.size >= 512 * 1024) {
+                    leftOut.push(relative(root, p));
+                    continue;
+                }
+                if (text !== null && PRIVATE_KEY.test(text))
                     continue;
                 files.push({ path: relative(root, p), data: text ?? new Uint8Array(bytes).buffer });
                 sources++;
             }
+            else
+                leftOut.push(relative(root, p));
             if (sources >= max)
                 return;
         }
     };
     walk(root);
     return files;
+}
+/** Name the files that were not uploaded: a build that fails without them, or passes, did not see them. */
+function describeLeftOut(leftOut) {
+    if (leftOut.length === 0)
+        return "";
+    const more = leftOut.length > 5 ? ` and ${leftOut.length - 5} more` : "";
+    return `; ${leftOut.length} left out for their size or type, so not checked: ${leftOut.slice(0, 5).join(", ")}${more}`;
 }
 /** Wrap `cmd` so the marker carries its own exit code; without pipefail `$?` is the exit code of `tail`. */
 export function wrapCommand(cmd) {
@@ -203,7 +221,8 @@ export async function auditInSandbox(dir) {
         steps.push({ gate: "sandbox-cold-start", pass: coldStartMs <= 500 ? true : null, detail: `${coldStartMs}ms (target ≤500ms)` });
         // ── upload the app source into /home/user/app ─────────────────────────────────────────────
         const root = sourceRoot(target);
-        const files = collectSource(root, MAX_UPLOAD_FILES + 1).map((f) => ({ path: join("/home/user/app", f.path), data: f.data }));
+        const leftOut = [];
+        const files = collectSource(root, MAX_UPLOAD_FILES + 1, leftOut).map((f) => ({ path: join("/home/user/app", f.path), data: f.data }));
         const sourceCount = files.filter((f) => !ASSET.test(f.path)).length;
         if (sourceCount > MAX_UPLOAD_FILES) {
             // A cut upload would gate only part of the app, so it must not pass.
@@ -215,7 +234,7 @@ export async function auditInSandbox(dir) {
             return { steps, coldStartMs, rc: 1 };
         }
         await sandbox.files.write(files);
-        steps.push({ gate: "sandbox-upload", pass: true, detail: `${files.length} source files uploaded` });
+        steps.push({ gate: "sandbox-upload", pass: true, detail: `${files.length} source files uploaded${describeLeftOut(leftOut)}` });
         // the Next app may sit at /home/user/app or /home/user/app/app — find package.json.
         const find = await sh(sandbox, 'for d in /home/user/app /home/user/app/app; do [ -f "$d/package.json" ] && echo "$d" && break; done', 15_000);
         const appCwd = find.tail.trim() || "/home/user/app";

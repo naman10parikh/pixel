@@ -26,7 +26,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync } from "node:fs";
+import { createServer } from "node:net";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,7 +38,11 @@ const SERVER = join(REPO, "src", "cockpit", "server.mjs");
 const DIST_CLI = join(REPO, "dist", "cli.js");
 // Gate on the build for parity with the other layers; the cockpit server itself is source (.mjs).
 const skip = existsSync(DIST_CLI) ? false : "dist not built — run `pnpm build` first";
-const PORT = 7793; // off the cockpit default (7780) so a running cockpit doesn't collide
+// A free port of its own: on a fixed one, any other program that answers there would be tested in place of the cockpit.
+const probe = createServer().listen(0, "127.0.0.1");
+await once(probe, "listening");
+const PORT = probe.address().port;
+await new Promise((done) => probe.close(done));
 
 // Dynamically import Playwright; absent browser → SKIP (never a hard dep, mirrors eval/smoke.mjs).
 async function loadChromium() {

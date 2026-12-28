@@ -119,7 +119,7 @@ const TOOLS = [
             type: "object",
             properties: {
                 prompt: { type: "string", description: "the generation prompt" },
-                model: { type: "string", description: "v0 model (v0-1.5-md|v0-1.5-lg)" },
+                model: { type: "string", description: "not sent to v0 yet, so v0 picks the model" },
                 out: { type: "string", description: "output directory for the draft" },
             },
             required: ["prompt"],
@@ -253,6 +253,10 @@ function main() {
         }
         if (!isRequest(msg))
             return replyError(null, -32600, "invalid request: a method name is required");
+        // JSON.parse rounds an id this large, so the caller would not know the answer as its own. No tool runs for it.
+        if (typeof msg.id === "number" && Math.abs(msg.id) > Number.MAX_SAFE_INTEGER) {
+            return replyError(null, -32600, "invalid request: the id is too large to send back exactly, so send it as text");
+        }
         const req = msg;
         // captureCore patches the one shared console, so tool calls run one at a time.
         if (req.method === "tools/call")

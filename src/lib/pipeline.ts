@@ -12,7 +12,7 @@
 // detect` itself (GT14) — it is what the cockpit Mockup Gallery (G25) renders.
 
 import chalk from "chalk";
-import { existsSync, mkdirSync, renameSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { logStep, startTimer } from "./logger.js";
 import type { GateResult } from "./logger.js";
@@ -49,7 +49,7 @@ export async function runMockPipeline(
     return { exit: 2, out, mockupPath: null, appPath: null, gate: [] };
   }
 
-  // Step 3 deletes <out>/app. Refuse unless an earlier mock run made it (that run leaves mockup/index.html beside it).
+  // Step 3 moves <out>/app aside. Refuse unless an earlier mock run made it (that run leaves mockup/index.html beside it).
   if (existsSync(appDir) && !existsSync(join(mockupDir, "index.html"))) {
     console.error(chalk.red(`pixel mock: ${appDir} exists and was not made by pixel mock. Choose another --out.`));
     logStep("mock", "discover", { exit: 2, gate_results: [{ gate: "out-dir", pass: false, detail: "app/ not made by pixel mock" }], brief });
@@ -106,6 +106,12 @@ export async function runMockPipeline(
   try {
     const html = buildMockupHtml(brief);
     mockupPath = join(mockupDir, "index.html");
+    // The earlier mockup may hold a person's edits. It is kept outside mockup/, which the gate below reads whole.
+    if (existsSync(mockupPath) && readFileSync(mockupPath, "utf8") !== html) {
+      const kept = join(out, `mockup.previous-${Date.now()}.html`);
+      renameSync(mockupPath, kept);
+      console.log(chalk.yellow("  the earlier mockup was kept →"), kept);
+    }
     writeFileSync(mockupPath, html, "utf8");
     gate.push({ gate: "mockup", pass: true, detail: `ICP-aware mockup → ${mockupPath}` });
     console.log(chalk.green("  ✓ mockup written"), chalk.dim(mockupPath));
@@ -116,8 +122,8 @@ export async function runMockPipeline(
 
   // (b) the scaffolded Next 16 app — the buildable structure (needs npm registry egress).
   // If the app dir exists from a prior run, move it aside so runScaffold's "must be empty" gate passes.
-  // It is deleted only once the new app exists; a failed scaffold puts it back.
-  const keptApp = join(out, `app.previous-${process.pid}`);
+  // People build on that app, so it is kept beside the new one; a failed scaffold puts it back.
+  const keptApp = join(out, `app.previous-${Date.now()}`);
   const hadApp = existsSync(appDir);
   if (hadApp) renameSync(appDir, keptApp);
   console.log(chalk.dim("  scaffolding the Next 16 app …"));
@@ -126,7 +132,7 @@ export async function runMockPipeline(
     scaffoldExit = await runScaffold(appDir, { base: "radix" });
   } finally {
     if (hadApp && scaffoldExit === 0) {
-      rmSync(keptApp, { recursive: true, force: true });
+      console.log(chalk.yellow("  the earlier app was kept →"), keptApp);
     } else if (hadApp) {
       rmSync(appDir, { recursive: true, force: true }); // only what the failed scaffold left behind
       renameSync(keptApp, appDir);

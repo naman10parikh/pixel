@@ -66,7 +66,7 @@ pixel scaffold [DIR] [--base radix]
 pixel design "<brief>" [--vertical fintech|health|…]
         discovery: 6-section brief + FIRST/SECOND/THIRD hierarchy map. NO BRIEF = NO DESIGN (O11). Emits brief.md, draws nothing.
 pixel generate "<prompt>" [--model v0-1.5-md|-lg] [--out DIR]
-        v0 Platform API draft (untrusted). Tags output "DRAFT — must pass `pixel audit`."
+        v0 Platform API draft (untrusted). --model is not sent to v0 yet: v0 picks the model. Tags output "DRAFT — must pass `pixel audit`."
 pixel audit [DIR] [--sandbox] [--fix]
         the 7-step ship gate. Only step 1 (impeccable) runs and can fail the exit code. axe, lhci, 12-dim, manual-a11y,
         security and visual always print `·` (skipped): run those six yourself before you call a UI done.

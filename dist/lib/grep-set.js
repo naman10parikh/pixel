@@ -6,7 +6,7 @@
 // shared source of truth for the patterns so the two never drift).
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join, extname } from "node:path";
-const SCAN_EXTS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".css"]);
+const SCAN_EXTS = new Set([".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".cjs", ".css", ".scss"]);
 const SKIP_DIRS = new Set([
     "node_modules",
     ".next",
@@ -50,7 +50,7 @@ const PATTERNS = [
     {
         // §0 #3 — stale Lenis package (retired April 2026). Match a real import/require, not a mention.
         id: "stale-lenis",
-        regex: /(?:from|require\(|import\()\s*['"`]@studio-freight\//,
+        regex: /(?:\bfrom|\bimport|require\(|import\()\s*['"`]@studio-freight\//,
         message: "PITFALL §4.1: '@studio-freight/*' Lenis packages were retired April 2026 — use 'lenis' / 'lenis/react'.",
     },
     {
@@ -62,13 +62,13 @@ const PATTERNS = [
     {
         // §0 #5 — stale image API: a `domains:` config key under images, or a next/legacy/image import.
         id: "stale-image-api",
-        regex: /(?:from|require\(|import\()\s*['"`]next\/legacy\/image['"`]|^\s*domains\s*:|^(?!\s*(?:\/\/|\/?\*)).*\bimages\s*:\s*\{[^}]*\bdomains['"]?\s*:/,
+        regex: /(?:from|require\(|import\()\s*['"`]next\/legacy\/image['"`]|^\s*(?:remotePatterns\s*:.*\]\s*,\s*)?['"]?domains['"]?\s*:|^(?!\s*(?:\/\/|\/?\*)).*\bimages['"]?\s*:\s*\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\bdomains['"]?\s*:/,
         message: "PITFALL §1.7: images.domains is deprecated and next/legacy/image is gone — use remotePatterns / next/image.",
     },
     {
-        // §1.4 — single-arg revalidateTag call (drops SWR in 16). String-literal arg, no 2nd profile arg.
+        // §1.4 — single-arg revalidateTag call (drops SWR in 16). A text or a plain name, no 2nd profile arg.
         id: "revalidatetag-1arg",
-        regex: /\brevalidateTag\(\s*(?:"[^"]+"|'[^']+'|`[^`]+`)\s*,?\s*\)/,
+        regex: /(?<!function\s+)\brevalidateTag\(\s*(?:"[^"]+"|'[^']+'|`[^`]+`|[\w$.]+)\s*,?\s*\)/,
         message: "PITFALL §1.4: single-arg revalidateTag(tag) silently loses SWR in Next 16 — add a profile e.g. revalidateTag(tag,'max'), or use updateTag(tag).",
     },
 ];
@@ -81,8 +81,9 @@ export function runGrepSet(root) {
     const findings = [];
     // §0 #2 — leftover middleware.ts (must be proxy.ts in Next 16). A path assertion.
     for (const dir of [root, join(root, "src"), join(root, "app")]) {
-        const mw = join(dir, "middleware.ts");
-        if (existsSync(mw)) {
+        for (const mw of [join(dir, "middleware.ts"), join(dir, "middleware.js")]) {
+            if (!existsSync(mw))
+                continue;
             findings.push({
                 id: "dead-middleware",
                 file: mw,

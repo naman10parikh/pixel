@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -29,7 +29,7 @@ test("generate checks --out before calling v0", { skip: !existsSync(CLI) }, () =
     const preload = join(dir, "preload.mjs");
     writeFileSync(preload, `import { register } from "node:module";\nregister(${JSON.stringify(pathToFileURL(hooks).href)});\n`);
     const generate = (out, extra = {}) =>
-      spawnSync(process.execPath, ["--import", pathToFileURL(preload).href, CLI, "generate", "a pricing page", "--out", out], {
+      spawnSync(process.execPath, ["--import", pathToFileURL(preload).href, CLI, "generate", "a pricing page", "--out", out, ...(extra.ASK_MODEL ? ["--model", extra.ASK_MODEL] : [])], {
         encoding: "utf8",
         env: { ...process.env, V0_API_KEY: "test", ...extra },
       });
@@ -49,6 +49,14 @@ test("generate checks --out before calling v0", { skip: !existsSync(CLI) }, () =
     assert.equal(good.status, 0, good.stdout + good.stderr);
     assert.ok(existsSync(called), "the stub must be reached on the normal path");
     assert.ok(existsSync(join(dir, "draft", "v0-draft.json")));
+
+    // The model never reaches v0, so nothing may claim it did. An earlier draft was paid for, so it is kept.
+    writeFileSync(join(dir, "draft", "v0-draft.json"), "the first draft");
+    const again = generate(join(dir, "draft"), { ASK_MODEL: "v0-1.5-lg" });
+    assert.match(again.stderr, /v0-1\.5-lg is not sent to v0/);
+    assert.equal(JSON.parse(readFileSync(join(dir, "draft", "v0-draft.json"), "utf8")).model, null);
+    const kept = readdirSync(join(dir, "draft")).filter((f) => f.startsWith("v0-draft.previous-"));
+    assert.deepEqual(kept.map((f) => readFileSync(join(dir, "draft", f), "utf8")), ["the first draft"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

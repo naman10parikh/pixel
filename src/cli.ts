@@ -81,7 +81,7 @@ program
   .command("generate")
   .description("v0 Platform API first-pass draft (untrusted — must pass `pixel audit`)")
   .argument("<prompt>", "the generation prompt")
-  .option("--model <m>", "v0 model (v0-1.5-md|v0-1.5-lg)", "v0-1.5-md")
+  .option("--model <m>", "not sent to v0 yet, so v0 picks the model", "v0-1.5-md")
   .option("--out <dir>", "output directory for the draft")
   .action(async (prompt: string, opts: { model: string; out?: string }) => {
     process.exitCode = await runGenerate(prompt, opts);
