@@ -11,9 +11,10 @@
 // The mockup is a REAL deliverable (warm-black, non-purple, serif+sans) that passes `impeccable
 // detect` itself (GT14) — it is what the cockpit Mockup Gallery (G25) renders.
 import chalk from "chalk";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { logStep, startTimer } from "./logger.js";
+import { takeFolder } from "./one-run.js";
 import { runDesign } from "../commands/design.js";
 import { runGenerate } from "../commands/generate.js";
 import { runScaffold } from "../commands/scaffold.js";
@@ -41,6 +42,16 @@ export async function runMockPipeline(brief, opts) {
     }
     if (!existsSync(out))
         mkdirSync(out, { recursive: true });
+    const folder = takeFolder(out);
+    if (typeof folder === "number") {
+        console.error(chalk.red(`pixel mock: another run (process ${folder}) is still working in ${out}. Wait for it, or choose another --out.`));
+        logStep("mock", "discover", { exit: 2, gate_results: [{ gate: "out-dir", pass: false, detail: "another run is working there" }], brief });
+        return { exit: 2, out, mockupPath: null, appPath: null, gate: [] };
+    }
+    return runSteps(brief, out, appDir, mockupDir).finally(folder);
+}
+/** The four steps, run by the one run that holds `out`. */
+async function runSteps(brief, out, appDir, mockupDir) {
     console.log(chalk.bold(`pixel mock`), chalk.dim(`→ ${out}  (discover → generate → gate → emit)`));
     // ── STEP 1 · DISCOVER — the brief.md with a NAMED ICP (J1). ──────────────────────────────────
     const tDiscover = startTimer();
@@ -106,8 +117,11 @@ export async function runMockPipeline(brief, opts) {
     // People build on that app, so it is kept beside the new one; a failed scaffold puts it back.
     const keptApp = join(out, `app.previous-${Date.now()}`);
     const hadApp = existsSync(appDir);
-    if (hadApp)
+    if (hadApp) {
         renameSync(appDir, keptApp);
+        // Said now and not after the scaffold, which takes minutes: a person may stop it
+        console.log(chalk.yellow("  the earlier app was moved →"), keptApp);
+    }
     console.log(chalk.dim("  scaffolding the Next 16 app …"));
     let scaffoldExit = 1;
     try {
@@ -118,7 +132,9 @@ export async function runMockPipeline(brief, opts) {
             console.log(chalk.yellow("  the earlier app was kept →"), keptApp);
         }
         else if (hadApp) {
-            rmSync(appDir, { recursive: true, force: true }); // only what the failed scaffold left behind
+            // Moved, not deleted: a person may have put something there while the scaffold ran
+            if (existsSync(appDir))
+                renameSync(appDir, join(out, `app.failed-${Date.now()}`));
             renameSync(keptApp, appDir);
             console.error(chalk.yellow(`  no new app was scaffolded, so the earlier one is kept: ${appDir}`));
         }
