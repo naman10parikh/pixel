@@ -50,7 +50,7 @@ Tailwind change, the grep-set BLOCKS / flags:
 - sync `params.` / `searchParams.` (now `Promise`s in Next 16 — must be `await`ed)
 - `@tailwind ` directives (use single `@import "tailwindcss"`)
 - a leftover `middleware.ts` (dead code in 16 — must be `proxy.ts` + `export function proxy`)
-- `images.domains` / `next/legacy/image` (use `remotePatterns` / `next/image`)
+- `images.domains` / `next/legacy/image` (use `remotePatterns` / `next/image`); only `verify` finds `images: { domains: [...] }`
 
 `.claude/settings.json` runs it as a PreToolUse hook on Edit, Write and MultiEdit only. It does not see staged files or
 files changed through Bash or a codemod. After those, run `node .claude/hooks/pixel-grep-set.cjs <file>...` (exit 1 on a
@@ -80,5 +80,5 @@ Conventional commits — `feat(skill):` · `feat(employee):` · `feat(company):`
 `feat(pixel):` · `fix(...)` · `docs(...)` — so git snap-back works at all 3 granularities.
 Stage files by name, never `git add -A`: the test run leaves `logs/runs.jsonl` changed. A push to main ships, because the
 `npx -p github:naman10parikh/pixel` install names no version and `dist/` is tracked. CI on main runs after that, so
-push only when the "Done means" checks in `AGENTS.md` pass. The guard refuses a force push.
+push only when the "Done means" checks in `AGENTS.md` pass. The guard refuses `--force`, not `--force-with-lease`: never use that on main.
 Trailer: the `Co-Authored-By` line Claude Code gives for the model that wrote the commit.
