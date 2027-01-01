@@ -60,9 +60,10 @@ SessionStart hook and the MCP server together.
 
 ```
 pixel mock "<brief>" [--out DIR] [--no-sandbox] [--json]
-        THE FLAGSHIP: discovery brief → first-pass draft → 7-step gate → ICP-aware mockup + scaffolded Next app. Exit non-0 if the gate fails.
+        THE FLAGSHIP: discovery brief → ICP-aware mockup → 7-step gate on that mockup → scaffolded Next app. Exit non-0 if the gate fails.
+        With a V0_API_KEY it also saves a v0 draft (v0-draft.json). Nothing has checked that draft.
 pixel scaffold [DIR] [--base radix]
-        clean Next 16 app via `shadcn init -t next --base radix` (scaffold-not-fork, O10); wires Tailwind v4 @theme + house tokens.
+        clean Next 16 app via `create-next-app@latest`, then `shadcn@latest init --base radix` (scaffold-not-fork, O10); wires Tailwind v4 @theme + house tokens.
 pixel design "<brief>" [--vertical fintech|health|…]
         discovery: 6-section brief + FIRST/SECOND/THIRD hierarchy map. NO BRIEF = NO DESIGN (O11). Emits brief.md, draws nothing.
 pixel generate "<prompt>" [--model v0-1.5-md|-lg] [--out DIR]
@@ -102,7 +103,7 @@ as `pixel-local`.
 - `pixel_generate(prompt, model?)` — v0 draft (untrusted).
 - `pixel_audit(dir, sandbox?)` — the 7-step gate.
 - `pixel_verify(dir)` — silent-failure check.
-- `pixel_taste_check(code)` — impeccable + opinions over a snippet (the cheapest call).
+- `pixel_taste_check(code)` — a search for outdated patterns and slop in a snippet (the cheapest call). It does not run impeccable.
 - `pixel_brain_search(query)` — BM25 over `brain/` (the Memory layer over MCP).
 
 ## What pixel REFUSES (the hard boundary)
@@ -134,8 +135,8 @@ tool. In `.mcp.dev.json` the `obsidian` MCP is wired to `VAULT_PATH=./brain`.
 
 pixel improves its own taste/currency nightly — `node workflows/rsi.workflow.js --check` re-verifies the
 pinned package versions (`npm view`), runs the L1 eval pyramid, and writes a `BRAIN-DRIFT.md` proposal if
-a floor moved. Deterministic + $0 today; the Claude half lights up when `CLAUDE_CODE_OAUTH_TOKEN` is set as a
-repository secret. `dsip.json` is the contract: `node scripts/darwin-check.mjs dsip.json` asserts the L1 floor
+a floor moved. Deterministic + $0 today; the half that would use Claude is
+not built. `dsip.json` is the contract: `node scripts/darwin-check.mjs dsip.json` asserts the L1 floor
 (evals gate merges), and Darwin's conformance check grades the contract L2 (the nightly loop runs, keeps its
 `BRAIN-DRIFT.md` proposal as a run artifact and posts it as one open issue labelled `proposal` for a person to
 review; it never merges).
