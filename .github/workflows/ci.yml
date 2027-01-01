@@ -55,6 +55,8 @@ jobs:
       - name: Skeleton phase
         if: steps.rt.outputs.armed == 'false'
         run: echo "skeleton phase — build gate auto-arms when package.json lands (CP123 Wave B)"
+      - name: Tests of the guards in .claude/hooks
+        run: node --test .claude/hooks/check-guards.mjs
 
   # ── THE ACCEPTANCE TEST (E19 / D9 bar / PLAN §5) — red-blocking, the #1 fleet-gap lesson. ──────
   # `pixel mock "<brief>"` (V0_API_KEY UNSET → keyless R2 scaffold path) → an ICP-aware mockup +

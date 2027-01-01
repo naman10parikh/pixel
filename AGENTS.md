@@ -8,7 +8,7 @@
 
 pixel is a highly opinionated frontend web designer-engineer for the 2026 Next.js / React / Tailwind /
 shadcn stack. It **treats every generated UI as an untrusted draft** and ships only what survives the
-taste gates. Given a product brief it runs discovery → generates a first-pass draft → gates it through
+taste gates. Given a product brief it runs discovery → writes a mockup from a template → gates that mockup with step 1 of
 the 7-step ship stack → emits an **ICP-aware mockup + a scaffolded Next.js 16 app**. pixel's moat is the
 **audit/taste gate, not the generator** (OPINIONS O7).
 
@@ -19,7 +19,7 @@ CLI **4.11.0** · Radix · Lucide · GSAP **3.15** · Motion **12.40** · Lenis 
 ## Build, test and evaluate (work on this repository)
 
 - `pnpm install && pnpm exec playwright install chromium && pnpm build && pnpm test`. Build first: the tests run `dist/`,
-  so a stale build tests old code. Without Chromium the cockpit test fails.
+  so a stale build tests old code. Without Chromium the cockpit test and the three smoke tests fail.
 - `dist/` is tracked in git and CI does not check that it is fresh. After a change in `src/`, build and commit `dist/` too.
 - `node eval/eval.mjs --l1-only` is the quick offline eval. It reads only `eval/fixtures/`, so green says nothing about
   a change in `src/`. `npm run eval` also runs a live `pixel mock` (needs network).
@@ -43,7 +43,7 @@ the screenshot and saw 0 hydration warnings (O14).
   agents are what pixel ships.
 - `.claude/settings.json` wires the hooks in `.claude/hooks/`: the stack pins at session start, the stale-pattern check on
   edits, and the guards for dangerous commands and secrets. Test the guards with `node --test .claude/hooks/check-guards.mjs`.
-- Smaller models: remove the whole `claudeMdExcludes` entry (and the comma before it) in `.claude/settings.json` to load `.claude/rules/steps/`.
+- Smaller models: read the files in `.claude/rules/steps/` before you start. Do not edit `.claude/settings.json` for this: it also wires the guards.
 
 ## Install in one step
 
@@ -60,14 +60,15 @@ SessionStart hook and the MCP server together.
 
 ```
 pixel mock "<brief>" [--out DIR] [--no-sandbox] [--json]
-        THE FLAGSHIP: discovery brief → ICP-aware mockup → 7-step gate on that mockup → scaffolded Next app. Exit non-0 if the gate fails.
-        With a V0_API_KEY it also saves a v0 draft (v0-draft.json). Nothing has checked that draft.
+        THE FLAGSHIP: discovery brief → ICP-aware mockup → scaffolded Next app → 7-step gate on the mockup. Exit non-0 if the gate fails.
+        With v0 set up (see generate) it also saves a v0 draft (v0-draft.json). Nothing has checked that draft.
 pixel scaffold [DIR] [--base radix]
         clean Next 16 app via `create-next-app@latest`, then `shadcn@latest init --base radix` (scaffold-not-fork, O10); wires Tailwind v4 @theme + house tokens.
 pixel design "<brief>" [--vertical fintech|health|…]
-        discovery: 6-section brief + FIRST/SECOND/THIRD hierarchy map. NO BRIEF = NO DESIGN (O11). Emits brief.md, draws nothing.
+        discovery: 6-section brief + FIRST/SECOND/THIRD hierarchy map. NO BRIEF = NO DESIGN (O11). Prints the brief, or saves it as brief.md with `--out DIR`; draws nothing.
 pixel generate "<prompt>" [--model v0-1.5-md|-lg] [--out DIR]
-        v0 Platform API draft (untrusted). --model is not sent to v0 yet: v0 picks the model. Tags output "DRAFT — must pass `pixel audit`."
+        v0 draft (untrusted). Needs V0_API_KEY and `v0-sdk`, which pixel does not install: else it saves nothing and exits 0.
+        v0 picks the model: --model is not sent yet. Tags output "DRAFT — must pass `pixel audit`."
 pixel audit [DIR] [--sandbox] [--fix]
         the 7-step ship gate. Only step 1 (impeccable) runs and can fail the exit code. axe, lhci, 12-dim, manual-a11y,
         security and visual always print `·` (skipped): run those six yourself before you call a UI done.
@@ -81,7 +82,7 @@ pixel migrate [DIR] [--from 15]
         codemod-then-grep upgrade (@next/codemod + @tailwindcss/upgrade), then `pixel verify` for the gap (O13).
 pixel cockpit [--port 7780]
         serve the localhost cockpit (brain browser · run log · eval scores · ask-the-employee · MOCKUP GALLERY).
-        Agents read past mockups as JSON from `GET /api/gallery` while it runs; no CLI verb or MCP tool lists them.
+        Agents read past mockups as JSON from `GET /api/gallery` while it runs, or from `pixel logs --json` (`mockup_path`). No MCP tool lists them.
 pixel logs [--last N] [--json]
         aggregate logs/runs.jsonl — latency/gate-results per run.
 pixel --help | --version
@@ -97,14 +98,14 @@ Bin: `pixel-mcp` (stdio, no keys). The root `.mcp.json` starts it straight from 
 (`npx -y -p github:naman10parikh/pixel pixel-mcp`); `.mcp.dev.json` starts the local build (`node dist/mcp-server.js`)
 as `pixel-local`.
 
-- `pixel_mock(brief, out?)` — the flagship over MCP. Returns the run's text output (the paths and gate results are in it), not JSON; `isError` is set when the exit code is not 0.
+- `pixel_mock(brief, out?)` — the flagship over MCP. Returns the run's text output (the paths and one pass or fail line; `pixel logs --json` has the gate results), not JSON; `isError` is set when the exit code is not 0.
 - `pixel_scaffold(dir, base?)` — clean Next 16 app.
 - `pixel_design(brief, vertical?)` — discovery only (brief + hierarchy map).
-- `pixel_generate(prompt, model?)` — v0 draft (untrusted).
+- `pixel_generate(prompt, model?, out?)` — v0 draft (untrusted).
 - `pixel_audit(dir, sandbox?)` — the 7-step gate.
 - `pixel_verify(dir)` — silent-failure check.
 - `pixel_taste_check(code)` — a search for outdated patterns and slop in a snippet (the cheapest call). It does not run impeccable.
-- `pixel_brain_search(query)` — BM25 over `brain/` (the Memory layer over MCP).
+- `pixel_brain_search(query)` — word search over `brain/*.md`, not `brain/research/`.
 
 ## What pixel REFUSES (the hard boundary)
 
@@ -122,13 +123,13 @@ as `pixel-local`.
 `brain/MOC - pixel.md` is the hub. The six expertise files:
 
 - `brain/EXPERTISE-MAP.md` — the 8-job pixel loop (discover → ship → self-improve) + mastery checklist.
-- `brain/BATTLE-TESTED-SCENARIOS.md` — S1–S20, each with a verbatim `VERIFY` line (the eval L1 set).
+- `brain/BATTLE-TESTED-SCENARIOS.md` — S1–S20, each with a verbatim `VERIFY` line (the L1 evals check 8 of them).
 - `brain/KNOWN-PITFALLS.md` — the silent-failure class (§0–§12) that compiles green and misbehaves.
 - `brain/OPINIONS.md` — the ALWAYS-X/NEVER-Y taste stances (O-HS, O-F, O1–O15) with the *because*.
 - `brain/GAPS-AND-DISPUTES.md` — where the field disagrees + where the brain is honestly thin.
 - `brain/TOOL-MATRIX.md` — default-vs-alt per concern + the §8 ecosystem watch (RSI fuel).
 
-Query it: `bash scripts/memory-search.sh "<query>"` (BM25 over `brain/`) or the `pixel_brain_search` MCP
+Query it: `bash scripts/memory-search.sh "<query>"` (searches `brain/*.md`) or the `pixel_brain_search` MCP
 tool. In `.mcp.dev.json` the `obsidian` MCP is wired to `VAULT_PATH=./brain`.
 
 ## Self-improvement (RSI)
@@ -147,7 +148,7 @@ review; it never merges).
 detect` (anti-slop, keyless, exit-0) + a Playwright smoke (0 console hydration warnings, a `bg-*` style
 actually applied). Run by the `acceptance` job in `.github/workflows/ci.yml`. The mock and impeccable steps turn CI red,
 and so does a Playwright smoke that runs and fails. The app build is still soft, and the smoke is skipped without a build
-or a browser. CI stays green in both cases, so read their lines in the log.
+or a browser. The smoke also skips an app that does not start or load. CI stays green in all these cases, so read their lines in the log.
 
 ---
 
